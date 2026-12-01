@@ -11,8 +11,8 @@ affiliations:
 date: 2026-07-10
 updated: 2026-11-30
 version:
-  name: v1.1.0
-  url: https://github.com/blab/fitness-flux/releases/tag/v1.1.0
+  name: v1.1.1
+  url: https://github.com/blab/fitness-flux/releases/tag/v1.1.1
 links:
   - name: github.com
     url: https://github.com/blab/fitness-flux
