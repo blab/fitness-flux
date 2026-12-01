@@ -1,0 +1,31 @@
+/*
+ * Bedford Lab additions to press's default theme. This directory has no
+ * tokens.css, so the paper keeps the default theme's tokens and fonts, and
+ * loads this file after press.css.
+ */
+
+/* The link home (the `home` setting): the lab's logo to the left of its name,
+   in the Contents rail and in a narrow screen's bar. The logo is blotter's
+   images/logo.svg, as a data URI, since press copies no images from a theme:
+   the red disc as one path and its white cuts as another. It is 22px, centered
+   on the capitals of the 18px label, and stays inside the link's 24px line. */
+.press-contents {
+  --blab-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 99 99.154'%3E%3Cpath fill='%23DD2D2D' d='M97.5,49.577c0-12.751-5.057-24.979-14.059-33.996C74.439,6.565,62.23,1.5,49.5,1.5c-12.73,0-24.939,5.065-33.941,14.081C6.557,24.598,1.5,36.826,1.5,49.577s5.057,24.979,14.059,33.996C24.561,92.589,36.77,97.654,49.5,97.654c12.73,0,24.939-5.065,33.941-14.081C92.443,74.556,97.5,62.328,97.5,49.577z'/%3E%3Cpath fill='none' stroke='%23FFF' stroke-width='3' stroke-linecap='round' d='M61.795 94.671L67.783 93.926M61.795 94.671L56.26 97.078M75.641 13.286L72.466 7.469M75.641 13.286L82.152 14.469M4.348 53.539L2.672 59.691M4.348 53.539L1.63 47.773M52.934 94.387L61.795 94.671M52.934 94.387L44.317 97.276M42.19 3.676L36.115 3.507M42.19 3.676L47.911 1.622M96.121 40.315L94.96 34.448M96.121 40.315L97.284 46.183M45.981 4.383L42.19 3.676M45.981 4.383L49.5 1.596M79.479 21.509L89.811 23.653M79.479 21.509L75.641 13.286M6.56 30.751L3.564 35.967M6.56 30.751L8.353 25.007M96.234 49.224L96.121 40.315M96.234 49.224L96.637 58.129M77.707 78.913L86.773 79.717M77.707 78.913L78.169 88.018M75.701 67.577L77.707 78.913M75.701 67.577L93.059 69.544M21.766 13.651L25.151 8.256M21.766 13.651L15.702 15.574M67.1 18.207L79.479 21.509M67.1 18.207L61.352 3.088M27.473 91.605L32.696 94.509M27.473 91.605L22.12 88.948M42.366 82.898L52.934 94.387M42.366 82.898L27.473 91.605M12.805 43.385L6.56 30.751M12.805 43.385L4.348 53.539M69.943 54.523L96.234 49.224M69.943 54.523L75.701 67.577M54.975 19.815L45.981 4.383M54.975 19.815L67.1 18.207M10.85 75.352L6.626 70.981M10.85 75.352L13.246 80.939M33.382 70.38L42.366 82.898M33.382 70.38L10.85 75.352M44.759 46.478L12.805 43.385M44.759 46.478L21.766 13.651M49.5 49.577L33.382 70.38M49.5 49.577L44.759 46.478M56.441 42.931L54.975 19.815M56.441 42.931L69.943 54.523M51.5,49.577M49.5 49.577L56.441 42.931M97.5,49.577c0-12.751-5.057-24.979-14.059-33.996C74.439,6.565,62.23,1.5,49.5,1.5c-12.73,0-24.939,5.065-33.941,14.081C6.557,24.598,1.5,36.826,1.5,49.577s5.057,24.979,14.059,33.996C24.561,92.589,36.77,97.654,49.5,97.654c12.73,0,24.939-5.065,33.941-14.081C92.443,74.556,97.5,62.328,97.5,49.577z'/%3E%3C/svg%3E");
+}
+
+.press-contents .press-contents-home::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  vertical-align: -4.5px;
+  background: var(--blab-logo) center / contain no-repeat;
+}
+
+/* In the narrow bar press holds the link to 40% of the row, which cuts the name
+   short once the logo is beside it. The name is short and fixed, so it shows
+   whole, and the section's name takes what is left. */
+.press-contents-bar-row .press-contents-home {
+  max-width: none;
+}
