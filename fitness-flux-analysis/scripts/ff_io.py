@@ -16,14 +16,21 @@ def log(message):
     print(message, file=sys.stderr)
 
 
+def is_single_window(mlr_dir, dataset):
+    """Return True if ``dataset`` has a single full-span MLR result at
+    ``mlr-estimates/{dataset}/mlr_results.json`` (no sliding windows)."""
+    return (Path(mlr_dir) / dataset / "mlr_results.json").exists()
+
+
 def seasonal_timepoints(mlr_dir, dataset):
     """Return the sorted season suffixes available for ``dataset``.
 
-    A dataset such as ``sarscov2_clades`` aggregates the per-season MLR runs
-    ``mlr-estimates/sarscov2_clades_2020``, ``..._2020-21`` and so on. The
-    notebook orders these by the directory listing, which is lexicographic;
-    ``sorted`` reproduces that order.
+    For single-window datasets (``mlr-estimates/{dataset}/mlr_results.json``),
+    returns ``[""]``. For multi-window datasets (e.g. ``sarscov2_lineages``),
+    aggregates the per-season runs ``mlr-estimates/{dataset}_2020``, etc.
     """
+    if is_single_window(mlr_dir, dataset):
+        return [""]
     prefix = f"{dataset}_"
     seasons = []
     for path in glob(str(Path(mlr_dir) / f"{prefix}*")):
@@ -34,6 +41,8 @@ def seasonal_timepoints(mlr_dir, dataset):
 
 
 def mlr_path(mlr_dir, dataset, timepoint):
+    if timepoint == "":
+        return Path(mlr_dir) / dataset / "mlr_results.json"
     return Path(mlr_dir) / f"{dataset}_{timepoint}" / "mlr_results.json"
 
 

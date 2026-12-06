@@ -41,6 +41,7 @@ class NUTS_from_MAP:
             num_samples=self.num_samples,
             init_strategy=init_strat,
             dense_mass=True,
+            predict_obs=False,
         )
         return inference_method.fit(model, data, name=name)
 
@@ -295,31 +296,159 @@ def make_modeled_freq_tidy(data, samples, location):
     return {"metadata": metadata, "data": entries}
 
 
-def rescale_ga_per_variant(entries, tau_pre, tau_ref, variant_classification, aliasor):
-    """Re-express each variant's growth advantage on its own generation time.
+def _estimate_omicron_knot_rate(entries, location, r_med, tau_by_variant, tau_pre, tau_ref):
+    """Estimate the per-day growth rate ``r_knot`` at the pre-Omicron -> Omicron
+    transition midpoint (where Omicron reaches 50% frequency) for a given location.
 
-    evofr fits ga = exp(delta_perday * tau_ref); raising a variant's ga to
-    tau_v/tau_ref yields exp(delta_perday * tau_v), i.e. per-generation fitness on
-    that variant's own generation clock (pre-Omicron 5.0, Omicron/other 3.2). The
-    map is monotone, so the median (all downstream numbers) is exact; mean/HDI
-    bounds are rescaled consistently on the same scale.
+    Using a continuous piecewise-linear generation-time conversion around
+    ``r_knot`` makes every pairwise per-generation fitness difference
+    ``f_u - f_v`` 100% invariant to the choice of MLR pivot, even in a single
+    multi-year window spanning both pre-Omicron (tau_pre=5.0d) and Omicron
+    (tau_ref=3.2d) eras.
     """
-    tau_by_variant = {}
+    # Collect modeled (or empirical fallback) daily frequencies by date for this location.
+    by_date = {}
+    for site_pref in ("freq", "weekly_raw_freq"):
+        for entry in entries:
+            if entry.get("location") != location or entry.get("value") is None:
+                continue
+            if entry.get("site") != site_pref:
+                continue
+            if site_pref == "freq" and entry.get("ps") != "median":
+                continue
+            v = entry["variant"]
+            if v == "other" or v not in r_med:
+                continue
+            by_date.setdefault(entry["date"], {})[v] = float(entry["value"])
+        if by_date:
+            break
+
+    # Compute (p_omicron, r_bar) per date where frequencies are well-defined.
+    transition_points = []
+    for freqs in by_date.values():
+        tot = sum(freqs.values())
+        if tot <= 0.1:
+            continue
+        p_omi = sum(f for v, f in freqs.items() if tau_by_variant.get(v) == tau_ref) / tot
+        r_bar = sum(f * r_med[v] for v, f in freqs.items()) / tot
+        transition_points.append((abs(p_omi - 0.5), p_omi, r_bar))
+
+    # Prefer dates near the 50% Omicron crossover.
+    near = [pt for pt in transition_points if 0.05 <= pt[1] <= 0.95]
+    if near:
+        near.sort(key=lambda pt: pt[0])
+        # Average the closest few days around 50% Omicron for stability.
+        k = min(5, len(near))
+        return float(np.mean([pt[2] for pt in near[:k]]))
+
+    # Fallback if no frequency overlap is available: midpoint of pre/post medians.
+    pre_rs = [r for v, r in r_med.items() if v != "other" and tau_by_variant.get(v) == tau_pre]
+    post_rs = [r for v, r in r_med.items() if v != "other" and tau_by_variant.get(v) == tau_ref]
+    if pre_rs and post_rs:
+        return 0.5 * (max(pre_rs) + min(post_rs))
+    return 0.0
+
+
+def rescale_ga_per_variant(entries, tau_pre, tau_ref, variant_classification, aliasor, pivot=None):
+    """Re-express each variant's growth advantage on its own generation time
+    in a pivot-invariant way.
+
+    evofr fits ``ga = exp(r_v * tau_ref)`` where ``r_v`` is the per-day growth
+    rate relative to the pivot (``r_pivot = 0``). When a window contains only
+    pre-Omicron or only post-Omicron variants, scaling every variant by
+    ``tau_v / tau_ref`` is exact. When a window spans BOTH regimes (e.g. a
+    single 6-year SARS-CoV-2 window), naive ``tau_v * r_v`` depends on which
+    clade was chosen as pivot. Instead we apply a continuous piecewise-linear
+    map around the Omicron-transition midpoint rate ``r_knot``:
+
+        f_rel(v) = tau_v * (r_v - r_knot) - tau_piv * (0 - r_knot)
+                 = tau_v * r_v + (tau_piv - tau_v) * r_knot
+
+    This preserves ``tau_pre * (r_u - r_v)`` within pre-Omicron,
+    ``tau_ref * (r_u - r_v)`` within Omicron, matches the exact integral
+    ``0.5 * (tau_pre + tau_ref) * (r_omi - r_pre)`` across the Delta->Omicron
+    sweep, keeps ``f_rel(pivot) = 0`` (``ga = 1``), and is completely invariant
+    to pivot choice.
+    """
+    import math
+
+    # Discover all variants and per-variant tau.
+    all_variants = {entry["variant"] for entry in entries if "variant" in entry}
+    tau_by_variant = {
+        v: generation_time_for(v, variant_classification, tau_pre, tau_ref, aliasor)
+        for v in all_variants
+    }
+    if pivot is not None and pivot not in tau_by_variant:
+        tau_by_variant[pivot] = generation_time_for(
+            pivot, variant_classification, tau_pre, tau_ref, aliasor
+        )
+
+    # Group median r_v per location to detect mixed-regime windows and r_knot.
+    locations = sorted({entry["location"] for entry in entries if entry.get("site") == "ga"})
+    knot_by_loc = {}
+    tau_piv_by_loc = {}
+    for loc in locations:
+        r_med = {}
+        for entry in entries:
+            if (
+                entry.get("location") == loc
+                and entry.get("site") == "ga"
+                and entry.get("ps") == "median"
+                and entry.get("value") is not None
+            ):
+                r_med[entry["variant"]] = math.log(entry["value"]) / tau_ref
+        # Identify pivot (variant with no ga entry) for this location.
+        loc_pivot = pivot
+        if loc_pivot is None:
+            loc_vars = {
+                entry["variant"]
+                for entry in entries
+                if entry.get("location") == loc and "variant" in entry
+            }
+            missing = [v for v in loc_vars if v not in r_med]
+            loc_pivot = missing[0] if len(missing) == 1 else None
+        if loc_pivot is not None:
+            r_med[loc_pivot] = 0.0
+            tau_piv = tau_by_variant.get(loc_pivot, tau_ref)
+        else:
+            tau_piv = tau_ref
+        tau_piv_by_loc[loc] = tau_piv
+
+        non_other = [v for v in r_med if v != "other"]
+        has_pre = any(tau_by_variant.get(v) == tau_pre for v in non_other)
+        has_post = any(tau_by_variant.get(v) == tau_ref for v in non_other)
+        if has_pre and has_post:
+            # For the pooled "hierarchical" location (which has no freq entries),
+            # reuse the primary non-hierarchical location's frequency-based knot.
+            freq_loc = loc
+            if loc == "hierarchical":
+                non_hier = [l for l in locations if l != "hierarchical"]
+                if non_hier:
+                    freq_loc = non_hier[0]
+            knot_by_loc[loc] = _estimate_omicron_knot_rate(
+                entries, freq_loc, r_med, tau_by_variant, tau_pre, tau_ref
+            )
+        else:
+            knot_by_loc[loc] = 0.0
+
     for entry in entries:
         if entry.get("site") != "ga" or entry.get("value") is None:
             continue
+        loc = entry["location"]
         variant = entry["variant"]
-        if variant not in tau_by_variant:
-            tau_by_variant[variant] = generation_time_for(
-                variant, variant_classification, tau_pre, tau_ref, aliasor
-            )
-        power = tau_by_variant[variant] / tau_ref
-        if power != 1.0:
-            entry["value"] = float(np.around(entry["value"] ** power, decimals=3))
+        tau_piv = tau_piv_by_loc.get(loc, tau_ref)
+        tau_v = tau_piv if variant == "other" else tau_by_variant.get(variant, tau_ref)
+        r_knot = knot_by_loc.get(loc, 0.0)
+        if tau_v == tau_ref and (tau_piv == tau_v or r_knot == 0.0):
+            continue
+        r_val = math.log(entry["value"]) / tau_ref
+        f_rel = tau_v * r_val + (tau_piv - tau_v) * r_knot
+        entry["value"] = float(np.around(math.exp(f_rel), decimals=4))
 
 
 def export_results(multi_posterior, ps, path, data_name, hier, raw_freq_window=7,
-                   tau_pre=None, tau_ref=None, variant_classification=None, aliasor=None):
+                   tau_pre=None, tau_ref=None, variant_classification=None, aliasor=None,
+                   pivot=None):
     # `freq` and `ga` samples are split per group for hierarchical export; `ga`
     # keeps full HDI, `freq` is exported median-only (see make_modeled_freq_tidy).
     EXPORT_SITES = ["freq", "ga"]
@@ -398,7 +527,9 @@ def export_results(multi_posterior, ps, path, data_name, hier, raw_freq_window=7
 
     results = ef.posterior.combine_sites_tidy(results)
     if tau_pre is not None:
-        rescale_ga_per_variant(results["data"], tau_pre, tau_ref, variant_classification, aliasor)
+        rescale_ga_per_variant(
+            results["data"], tau_pre, tau_ref, variant_classification, aliasor, pivot=pivot
+        )
     results["metadata"]["updated"] = pd.to_datetime(date.today())
     ef.save_json(results, path=f"{path}/{data_name}_results.json")
 
@@ -554,4 +685,5 @@ if __name__ == "__main__":
             tau_ref=generation_time,
             variant_classification=args.variant_classification,
             aliasor=aliasor,
+            pivot=pivot,
         )

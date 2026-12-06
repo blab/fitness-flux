@@ -17,11 +17,11 @@ model:
   # --generation-time / --generation-time-pre-omicron.
   generation_time: 4.8
   pivot: "20A"
-  hierarchical: true
+  hierarchical: false
 
 inference:
   method: "NUTS"
-  iters: 50000 # Number of iterations for SVI
-  lr: 4e-4 # Learning rate for the model
+  iters: 15000 # Number of iterations for MAP initialization
+  lr: 4e-3 # Learning rate for MAP initialization
   num_warmup: 200
   num_samples: 200

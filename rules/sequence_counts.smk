@@ -49,10 +49,52 @@ def _get_prepare_data_option(wildcards, option_name):
 
     return ''
 
+def _get_prepare_data_flag(wildcards, option_name):
+    """Return ``--{option-name}`` when config[dataset][option_name] is truthy."""
+    if config.get(wildcards.dataset, {}).get(option_name):
+        return f"--{option_name.replace('_', '-')}"
+    return ''
+
+rule filter_outlier_dates:
+    """Filter per-clade collection-date outliers (e.g. year-off-by-one metadata
+    typos or low-level lab reference contamination) outside each clade's padded
+    active circulation span before preparing clade counts for MLR."""
+    input:
+        sequence_counts = "sequence-counts/{dataset}/seq_counts.tsv"
+    output:
+        sequence_counts = "sequence-counts/{dataset}/filtered_seq_counts.tsv"
+    log:
+        "logs/{dataset}/filter_outlier_dates.txt"
+    params:
+        min_date = lambda wildcards: _get_prepare_data_option(wildcards, 'min_date'),
+        max_date = lambda wildcards: _get_prepare_data_option(wildcards, 'max_date'),
+        window_days = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_window_days'),
+        min_window_count = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_min_window_count'),
+        min_freq = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_min_freq'),
+        pad_days = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_pad_days'),
+    shell:
+        """
+        python ./scripts/filter-outlier-dates.py \
+            --seq-counts {input.sequence_counts} \
+            {params.min_date} \
+            {params.max_date} \
+            {params.window_days} \
+            {params.min_window_count} \
+            {params.min_freq} \
+            {params.pad_days} \
+            --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
+        """
+
+def _prepare_clade_input(wildcards):
+    """Route through filter_outlier_dates only when outlier_pad_days is set."""
+    if config.get(wildcards.dataset, {}).get("outlier_pad_days") is not None:
+        return f"sequence-counts/{wildcards.dataset}/filtered_seq_counts.tsv"
+    return f"sequence-counts/{wildcards.dataset}/seq_counts.tsv"
+
 rule prepare_clade_data:
     """Preparing clade counts for analysis"""
     input:
-        sequence_counts = "sequence-counts/{dataset}/seq_counts.tsv"
+        sequence_counts = _prepare_clade_input
     output:
         sequence_counts = "sequence-counts/{dataset}/prepared_seq_counts.tsv"
     log:
@@ -67,7 +109,8 @@ rule prepare_clade_data:
         clade_min_freq = lambda wildcards: _get_prepare_data_option(wildcards, 'clade_min_freq'),
         clade_min_count_days = lambda wildcards: _get_prepare_data_option(wildcards, 'clade_min_count_days'),
         force_include_clades = lambda wildcards: _get_prepare_data_option(wildcards, 'force_include_clades'),
-        force_exclude_clades = lambda wildcards: _get_prepare_data_option(wildcards, 'force_exclude_clades')
+        force_exclude_clades = lambda wildcards: _get_prepare_data_option(wildcards, 'force_exclude_clades'),
+        drop_other = lambda wildcards: _get_prepare_data_flag(wildcards, 'drop_other')
     shell:
         """
         python ./scripts/prepare-data.py \
@@ -82,6 +125,7 @@ rule prepare_clade_data:
             {params.clade_min_count_days} \
             {params.force_include_clades} \
             {params.force_exclude_clades} \
+            {params.drop_other} \
             --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
         """
 

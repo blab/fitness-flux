@@ -82,6 +82,10 @@ if __name__ == '__main__':
         help="Clades to force include in the output regardless of sequences counts.")
     parser.add_argument("--force-exclude-clades", nargs="*",
         help="Clades to force exclude in the output regardless of sequences counts.")
+    parser.add_argument("--drop-other", action="store_true",
+        help="Drop excluded/rare/recombinant/unassigned clades instead of pooling them into 'other'.\n"
+             "Recommended for multi-year single-window MLR where a pooled 'other' category\n"
+             "would force unrelated early and late variants to share one constant fitness.")
     parser.add_argument("--output-seq-counts", required=True,
         help="Path to output TSV file for the prepared variants data.")
 
@@ -217,11 +221,23 @@ if __name__ == '__main__':
         # Replace variant with 'other' if they are not force included and do not meet the threshold(s)
         seq_counts.loc[~seq_counts['clade'].isin(force_included_clades | clades_to_keep), 'variant'] = 'other'
 
-    # Replace 'recombinant' clade with 'other'
-    seq_counts.loc[seq_counts['clade'].isin(['recombinant']), 'variant'] = 'other'
+    # Replace 'recombinant' and 'unassigned' catch-all buckets with 'other'
+    seq_counts.loc[seq_counts['clade'].isin(['recombinant', 'unassigned']), 'variant'] = 'other'
 
     # Add clades with unknown variants to 'other' variant group
     seq_counts.loc[pd.isna(seq_counts['variant']), 'variant'] = 'other'
+
+    if args.drop_other:
+        dropped_seqs = int(
+            seq_counts.loc[
+                (seq_counts['variant'] == 'other')
+                & (seq_counts['date'] >= min_date if min_date else True)
+                & (seq_counts['date'] <= max_date),
+                'sequences',
+            ].sum()
+        )
+        print(f"Dropping 'other' category ({dropped_seqs:,} sequences in analysis date range).")
+        seq_counts = seq_counts.loc[seq_counts['variant'] != 'other'].copy()
 
     # Collapse the variants of the same location and date
     seq_counts = seq_counts.groupby(['location', 'variant', 'date'], as_index=False).sum(numeric_only=False)

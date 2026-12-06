@@ -5,18 +5,8 @@
 # to be designated.
 
 datasets:
-  - sarscov2_clades_2020
-  - sarscov2_clades_2020-21
-  - sarscov2_clades_2021
-  - sarscov2_clades_2021-22
-  - sarscov2_clades_2022
-  - sarscov2_clades_2022-23
-  - sarscov2_clades_2023
-  - sarscov2_clades_2023-24
-  - sarscov2_clades_2024
-  - sarscov2_clades_2024-25
-  - sarscov2_clades_2025
-  # - sarscov2_clades_2025-26
+  - sarscov2_clades
+  - h3n2_clades
   - sarscov2_lineages_2020
   - sarscov2_lineages_2020-21
   - sarscov2_lineages_2021
@@ -29,16 +19,6 @@ datasets:
   - sarscov2_lineages_2024-25
   - sarscov2_lineages_2025
   # - sarscov2_lineages_2025-26
-  - h3n2_clades_2016-17
-  - h3n2_clades_2017-18
-  - h3n2_clades_2018-19
-  - h3n2_clades_2019-20
-  - h3n2_clades_2020-21
-  - h3n2_clades_2021-22
-  - h3n2_clades_2022-23
-  - h3n2_clades_2023-24
-  - h3n2_clades_2024-25
-  # - h3n2_clades_2025-26
 
 # Per-virus metadata provisioning (the provision_metadata rule): stream the
 # Nextstrain metadata from S3, subset to these columns, and recompress to the
@@ -75,11 +55,33 @@ generation_time:
 mutation_counts:
   nextclade_url: "https://nextstrain.org/nextclade/nextstrain/sars-cov-2/wuhan-hu-1/orfs"
 
-# H3N2 uses a 2-year analysis window and slides 1-year forward, and a 2-week
-# (14-day) empirical-frequency smoothing window (raw_freq_window) since it is
-# sparser than SARS-CoV-2, which stays at the 1-week default.
+# Single-window clade analyses spanning the full study period (2020-2025 for
+# SARS-CoV-2; 2016-2025 for H3N2). Anchored logits in evofr eliminate multi-year
+# intercept underflow, removing the need for sliding windows and scaffolding at
+# the clade level. Outlier collection dates outside each clade's active
+# circulation envelope are filtered per clade before MLR, and rare/recombinant/
+# unassigned clades are dropped rather than pooled into a single multi-year
+# constant-fitness "other" category.
+# H3N2 uses a 2-week (14-day) empirical-frequency smoothing window since it is
+# sparser than SARS-CoV-2 (which keeps the 7-day default).
 
-h3n2_clades_2016-17:
+sarscov2_clades:
+  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
+  seq_count_options: >-
+    --clade-column clade_nextstrain
+    --filter-columns QC_overall_status country
+    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
+  min_date: "2020-01-01"
+  max_date: "2025-12-31"
+  outlier_window_days: 14
+  outlier_min_window_count: 10
+  outlier_min_freq: 0.01
+  outlier_pad_days: 60
+  clade_min_count: 50
+  drop_other: true
+  pivot: "22B"
+
+h3n2_clades:
   local_metadata: "data/h3n2_subset_metadata.tsv.zst"
   seq_count_options: >-
     --clade-column subclade_nextclade_ha
@@ -87,270 +89,18 @@ h3n2_clades_2016-17:
     --filter-query "country == 'USA'"
     --location-column country
   min_date: "2016-01-01"
-  max_date: "2017-12-31"
+  max_date: "2025-12-31"
+  # Curated GISAID H3N2 has no misdated/reference-contamination outliers, and
+  # active-span trimming would sever genuine persistent B.1.2.1.1/D detections
+  # that bridge the 2020-2021 COVID-19 influenza trough.
   clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "B.1"
-  raw_freq_window: 14
-
-h3n2_clades_2017-18:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2017-01-01"
-  max_date: "2018-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "B.2"
-  raw_freq_window: 14
-
-h3n2_clades_2018-19:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2018-01-01"
-  max_date: "2019-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "C.1"
-  raw_freq_window: 14
-
-h3n2_clades_2019-20:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2019-01-01"
-  max_date: "2020-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "E.2"
-  raw_freq_window: 14
-
-h3n2_clades_2020-21:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2020-01-01"
-  max_date: "2021-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
+  drop_other: true
   pivot: "G.1.1.1"
   raw_freq_window: 14
 
-h3n2_clades_2021-22:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2021-01-01"
-  max_date: "2022-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "G.1.1.1"
-  raw_freq_window: 14
-
-h3n2_clades_2022-23:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2022-01-01"
-  max_date: "2023-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "G.2"
-  raw_freq_window: 14
-
-h3n2_clades_2023-24:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2023-01-01"
-  max_date: "2024-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "J.2"
-  raw_freq_window: 14
-
-h3n2_clades_2024-25:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2024-01-01"
-  max_date: "2025-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "J.2"
-  raw_freq_window: 14
-
-h3n2_clades_2025-26:
-  local_metadata: "data/h3n2_subset_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column subclade_nextclade_ha
-    --filter-columns country
-    --filter-query "country == 'USA'"
-    --location-column country
-  min_date: "2025-01-01"
-  max_date: "2026-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "J.2"
-  raw_freq_window: 14
-
-sarscov2_clades_2020:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2020-01-01"
-  max_date: "2020-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "19B"
-sarscov2_clades_2020-21:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2020-07-01"
-  max_date: "2021-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "20G"
-sarscov2_clades_2021:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2021-01-01"
-  max_date: "2021-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "21J"
-sarscov2_clades_2021-22:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2021-07-01"
-  max_date: "2022-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "21K"
-sarscov2_clades_2022:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2022-01-01"
-  max_date: "2022-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "22B"
-sarscov2_clades_2022-23:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2022-07-01"
-  max_date: "2023-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "22E"
-sarscov2_clades_2023:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2023-01-01"
-  max_date: "2023-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "23B"
-sarscov2_clades_2023-24:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2023-07-01"
-  max_date: "2024-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "24A"
-sarscov2_clades_2024:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2024-01-01"
-  max_date: "2024-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "24A"
-sarscov2_clades_2024-25:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2024-07-01"
-  max_date: "2025-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "24A"
-sarscov2_clades_2025:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2025-01-01"
-  max_date: "2025-12-31"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "25A"
-sarscov2_clades_2025-26:
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column clade_nextstrain
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2025-07-01"
-  max_date: "2026-06-30"
-  clade_min_count: 50
-  clade_min_freq: 0.001
-  pivot: "25A"
+# Legacy windowed clade blocks removed in favor of single-window sarscov2_clades
+# and h3n2_clades above. Pango-lineage datasets below remain 1-year sliding
+# windows for per-season parent-to-child phylogenetic contrasts.
 sarscov2_lineages_2020:
   variant_classification: "pango_lineages"
   local_metadata: "data/sarscov2_merged_metadata.tsv.zst"

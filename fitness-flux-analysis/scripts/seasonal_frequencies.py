@@ -37,19 +37,48 @@ def parse_args():
 def main():
     args = parse_args()
     rows = []
-    for timepoint in ff_io.seasonal_timepoints(args.mlr_dir, args.dataset):
-        mlr = ff_io.load_mlr(args.mlr_dir, args.dataset, timepoint)
+    timepoints = ff_io.seasonal_timepoints(args.mlr_dir, args.dataset)
+    if timepoints == [""]:
+        # Single-window global MLR fit: emit one continuous timepoint spanning
+        # the full study period (the viz renders it as one wide plot at full
+        # page width and folds to stacked rows on narrow/mobile screens).
+        mlr = ff_io.load_mlr(args.mlr_dir, args.dataset, "")
         empirical = ff_io.variant_weekly_frequencies(mlr)
         modeled = ff_io.variant_modeled_frequencies(mlr)
-        for variant in sorted(set(empirical) | set(modeled)):
+        all_variants = sorted(set(empirical) | set(modeled))
+        all_dates = sorted({
+            d
+            for series in list(empirical.values()) + list(modeled.values())
+            for d in series
+        })
+        span_label = f"{all_dates[0][:4]}-{all_dates[-1][:4]}" if all_dates else "all"
+        for variant in all_variants:
             emp, mod = empirical.get(variant, {}), modeled.get(variant, {})
-            peak = max([v for v in list(emp.values()) + list(mod.values())], default=0.0)
-            # Always retain the aggregated "other" category; apply the peak
-            # threshold only to the individually-tracked clades.
+            peak = max(list(emp.values()) + list(mod.values()), default=0.0)
             if variant != "other" and peak < args.min_peak:
                 continue
-            for date in sorted(set(emp) | set(mod)):
-                rows.append((timepoint, date, variant, emp.get(date), mod.get(date)))
+            for d in all_dates:
+                ev, mv = emp.get(d), mod.get(d)
+                # Omit dates where both empirical and modeled frequencies are
+                # absent or zero so the continuous JSON stays compact and free
+                # of stacked zero-baseline dots.
+                if (ev is None or ev == 0) and (mv is None or mv == 0):
+                    continue
+                rows.append((span_label, d, variant, ev, mv))
+    else:
+        for timepoint in timepoints:
+            mlr = ff_io.load_mlr(args.mlr_dir, args.dataset, timepoint)
+            empirical = ff_io.variant_weekly_frequencies(mlr)
+            modeled = ff_io.variant_modeled_frequencies(mlr)
+            for variant in sorted(set(empirical) | set(modeled)):
+                emp, mod = empirical.get(variant, {}), modeled.get(variant, {})
+                peak = max([v for v in list(emp.values()) + list(mod.values())], default=0.0)
+                # Always retain the aggregated "other" category; apply the peak
+                # threshold only to the individually-tracked clades.
+                if variant != "other" and peak < args.min_peak:
+                    continue
+                for date in sorted(set(emp) | set(mod)):
+                    rows.append((timepoint, date, variant, emp.get(date), mod.get(date)))
 
     with open(args.output, "w", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")

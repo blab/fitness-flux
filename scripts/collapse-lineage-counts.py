@@ -155,12 +155,12 @@ def main():
     # used by the core off-ramp to tell real lineages from residual mixtures.
     core = seq_counts.groupby("variant")["sequences"].sum().to_dict()
 
-    # With --aliasing, reads a local alias_key.json (offline/repeatable). Otherwise
-    # Aliasor() downloads the file from github (needs internet connection). File is
-    # https://github.com/cov-lineages/pango-designation/blob/master/pango_designation/alias_key.json
-    aliasor: Aliasor = Aliasor(args.aliasing)
-
-    seq_counts = collapse_lineages(seq_counts, args.collapse_threshold, aliasor)
+    # Only instantiate Aliasor (which fetches alias_key.json from GitHub unless
+    # --aliasing is given) when there are actually lineages below the threshold
+    # to roll up — clade datasets use default threshold=1 and need no aliasing.
+    if args.collapse_threshold > 1:
+        aliasor: Aliasor = Aliasor(args.aliasing)
+        seq_counts = collapse_lineages(seq_counts, args.collapse_threshold, aliasor)
     if args.min_core_count:
         seq_counts = apply_core_offramp(seq_counts, core, args.min_core_count)
     seq_counts = aggregate_counts(seq_counts)
