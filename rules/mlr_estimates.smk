@@ -79,3 +79,41 @@ rule mlr_model:
             {params.raw_freq_window} \
             --data-name mlr 2>&1 | tee {log}
         """
+
+
+rule mlr_model_varying:
+    """Anchored time-varying clade-fitness MLR (TimeVaryingMLR). Relaxes the
+    constant-fitness assumption with a per-variant active-span Matérn-3/2
+    Gaussian process prior on r_v(t) = r_{0,v} + delta_v(t)."""
+    input:
+        sequence_counts = _final_seq_counts_input
+    output:
+        results = "mlr-estimates/{dataset}/mlr_varying_results.json"
+    log:
+        "logs/{dataset}/mlr_varying_model.txt"
+    params:
+        model_config = config.get("mlr_config"),
+        export_path = lambda w: f"mlr-estimates/{w.dataset}",
+        pivot = lambda wildcards: _get_models_option(wildcards, 'pivot'),
+        generation_time = lambda wildcards: _generation_time_options(wildcards.dataset),
+        raw_freq_window = lambda wildcards: _get_models_option(wildcards, 'raw_freq_window'),
+        knot_step = lambda wildcards: f"--knot-step {config.get(wildcards.dataset, {}).get('knot_step', 90)}",
+        length_scale = lambda wildcards: f"--length-scale {config.get(wildcards.dataset, {}).get('length_scale', 180.0)}",
+        sigma_delta = lambda wildcards: f"--sigma-delta {config.get(wildcards.dataset, {}).get('sigma_delta', 0.003)}",
+    resources:
+        mem_mb=4000
+    shell:
+        """
+        python -u ./scripts/run-mlr-model.py \
+            --config {params.model_config} \
+            --seq-path {input.sequence_counts} \
+            --export-path {params.export_path} \
+            {params.pivot} \
+            {params.generation_time} \
+            {params.raw_freq_window} \
+            --time-varying \
+            {params.knot_step} \
+            {params.length_scale} \
+            {params.sigma_delta} \
+            --data-name mlr_varying 2>&1 | tee {log}
+        """
