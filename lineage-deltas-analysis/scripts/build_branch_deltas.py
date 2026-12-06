@@ -89,11 +89,25 @@ def main():
 
     with open(args.output, "w", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-        header = ["timepoint", "parent", "child", "delta_log_fitness"] + out_columns
+        header = [
+            "timepoint",
+            "origin_date",
+            "origin_year",
+            "parent",
+            "child",
+            "delta_log_fitness",
+        ] + out_columns
         writer.writerow(header)
         for row in rows:
+            oy = row.get("origin_year")
             writer.writerow(
-                [row["timepoint"], row["parent"], row["child"]]
+                [
+                    row["timepoint"],
+                    row.get("origin_date") or "",
+                    "" if oy is None else f"{oy:.4f}",
+                    row["parent"],
+                    row["child"],
+                ]
                 + [f"{row['delta_log_fitness']:.6f}"]
                 + [f"{row[col]:g}" for col in out_columns]
             )

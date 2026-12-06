@@ -45,7 +45,11 @@ NCOV_META_JSON = "fitness-flux-analysis/source-data/ncov_global_all-time_6k_2026
 
 
 def _fitness_flux_season_inputs(wildcards):
-    """The per-season MLR results that an analysis dataset aggregates."""
+    """The MLR results that an analysis dataset consumes: either a single full-span
+    dataset (``sarscov2_clades``, ``h3n2_clades``) or per-season windows
+    (``sarscov2_lineages_*``)."""
+    if wildcards.analysis in config["datasets"]:
+        return [f"mlr-estimates/{wildcards.analysis}/mlr_results.json"]
     members = [
         dataset
         for dataset in config["datasets"]

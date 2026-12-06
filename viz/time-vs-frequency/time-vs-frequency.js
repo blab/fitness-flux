@@ -1,7 +1,14 @@
-// Variant frequencies through time: per-season panels comparing empirical weekly
-// frequencies (dots) with MLR-modeled frequencies (lines) for each variant. A
-// "Logit" switch toggles the y-axis between a linear frequency scale and a logit
-// transform (log(p/(1-p))), which spreads out the low- and high-frequency tails.
+// Variant frequencies through time: compares empirical rolling frequencies (dots)
+// with MLR-modeled frequencies (lines) for each variant. A "Logit" switch toggles
+// the y-axis between a linear frequency scale and a logit transform
+// (log(p/(1-p))), which spreads out the low- and high-frequency tails.
+//
+// Two layouts, selected automatically from the data:
+//   • Single-window continuous fit (one timepoint, e.g. clade datasets) —
+//     renders as a single full-width continuous plot on desktop and folds into
+//     two equal-span stacked rows on narrow/mobile widths (< FOLD_WIDTH).
+//   • Multi-window fit (multiple timepoints, e.g. Pango-lineage windows) —
+//     renders as a responsive grid of per-window small multiples.
 //
 // Adapted from fitness-flux@da79fa9:viz/fitness-flux.html (renderFrequencyPanels)
 // on 2026-06-19.
@@ -19,7 +26,9 @@ import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
 import { colorScale, buildLegend, linkLegendHighlight } from "../lib/colors.js";
 
-const COL_GAP = 10; // px between panel columns
+const COL_GAP = 10; // px between multi-window panel columns
+const ROW_GAP = 8; // px between stacked continuous rows on mobile
+const FOLD_WIDTH = 620; // px below which a continuous single-window plot folds to stacked rows
 const YEAR_MS = 365.25 * 24 * 3600 * 1000;
 
 // Logit y-axis: clamp frequency into (1%, 99%) so the transform stays finite,
@@ -93,12 +102,36 @@ function modeledLineRows(rows, threshold, slackDays) {
     return out;
 }
 
+// Partition a continuous single-window date span [y0, y1] into `nRows` equal
+// calendar-year bands (e.g. 2020–2025 -> [2020–2023), [2023–2026);
+// 2016–2025 -> [2016–2021), [2021–2026)).
+function continuousBands(dated, nRows) {
+    const [dMin, dMax] = d3.extent(dated, (d) => d.date);
+    if (!dMin || !dMax) return [];
+    const y0 = dMin.getUTCFullYear();
+    const y1 = dMax.getUTCFullYear();
+    const totalYears = y1 - y0 + 1;
+    if (nRows <= 1) {
+        return [[new Date(Date.UTC(y0, 0, 1)), new Date(Date.UTC(y1 + 1, 0, 1))]];
+    }
+    const bands = [];
+    const step = Math.ceil(totalYears / nRows);
+    for (let y = y0; y <= y1; y += step) {
+        const end = Math.min(y + step, y1 + 1);
+        bands.push([new Date(Date.UTC(y, 0, 1)), new Date(Date.UTC(end, 0, 1))]);
+    }
+    return bands;
+}
+
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const panelFont = mode === "slide" ? "14px" : "12px";
+    const wideFont = mode === "slide" ? "15px" : "13px";
     const legendFont = mode === "slide" ? "15px" : "14px";
     const panelW = mode === "slide" ? 300 : 232;
     const panelH = mode === "slide" ? 190 : 150;
+    const wideH = mode === "slide" ? 310 : 250;
+    const stackedH = mode === "slide" ? 200 : 170;
 
     let useLogit = opts.logit === true;
     let lastWidth = 0;
@@ -110,9 +143,17 @@ export function render(container, data, opts = {}) {
         ...d,
         date: d.date instanceof Date ? d.date : new Date(d.date),
     }));
-    const tickInterval = tickIntervalFor(dated);
     const bySeason = d3.group(dated, (d) => d.timepoint);
     const seasons = [...bySeason.keys()].sort();
+    const isContinuous = seasons.length === 1;
+    const tickInterval = tickIntervalFor(dated);
+
+    // Precompute continuous modeled line segments once so folding across rows
+    // never drops support near a row boundary.
+    const continuousRows = isContinuous ? bySeason.get(seasons[0]) : null;
+    const continuousModeled = isContinuous
+        ? modeledLineRows(continuousRows, lineThreshold, lineSlackDays)
+        : null;
 
     const root = document.createElement("div");
     container.appendChild(root);
@@ -127,7 +168,12 @@ export function render(container, data, opts = {}) {
         gap: "16px",
         margin: "8px 0 4px",
     });
-    const legend = buildLegend(scale, { orientation: "horizontal", fontSize: legendFont, extra: ["other"] });
+    const hasOther = dated.some((d) => d.variant === "other");
+    const legend = buildLegend(scale, {
+        orientation: "horizontal",
+        fontSize: legendFont,
+        extra: hasOther ? ["other"] : [],
+    });
     Object.assign(legend.style, { flex: "1 1 auto", minWidth: "0", margin: "0" });
     header.append(legend, buildLogitSwitch());
     root.appendChild(header);
@@ -191,18 +237,8 @@ export function render(container, data, opts = {}) {
         return wrap;
     }
 
-    function panelFor(season) {
-        const rows = bySeason.get(season);
-        const modeledRows = modeledLineRows(rows, lineThreshold, lineSlackDays);
-        const tipPoints = [];
-        for (const d of modeledRows)
-            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeled, kind: "MLR" });
-        for (const d of rows) {
-            if (typeof d.empirical === "number")
-                tipPoints.push({ variant: d.variant, date: d.date, value: d.empirical, kind: "empirical" });
-        }
-        const yOf = (v) => (useLogit ? toLogit(clampFreq(v)) : v);
-        const y = useLogit
+    function yAxisConfig() {
+        return useLogit
             ? {
                   domain: [toLogit(FREQ_MIN), toLogit(FREQ_MAX)],
                   ticks: LOGIT_TICK_FREQS.map(toLogit),
@@ -210,6 +246,81 @@ export function render(container, data, opts = {}) {
                   label: null,
               }
             : { domain: [0, 1], ticks: [0, 0.5, 1], tickFormat: ".0%", label: null };
+    }
+
+    function continuousPanelFor([lo, hi], width, height, stacked) {
+        const t0 = +lo, t1 = +hi;
+        const rows = continuousRows.filter((d) => +d.date >= t0 && +d.date <= t1);
+        const modeledRows = continuousModeled.filter((d) => +d.date >= t0 && +d.date <= t1);
+        const empDots = rows.filter((d) => typeof d.empirical === "number" && d.empirical > 0);
+        const tipPoints = [];
+        for (const d of modeledRows)
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeled, kind: "MLR" });
+        for (const d of empDots)
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.empirical, kind: "empirical" });
+
+        const yOf = (v) => (useLogit ? toLogit(clampFreq(v)) : v);
+        const spanYears = (t1 - t0) / YEAR_MS;
+        const yearStep = width < 480 && spanYears > 5 ? 2 : 1;
+        const xTicks = d3.utcYear.every(yearStep);
+
+        return Plot.plot({
+            style: { fontSize: stacked ? panelFont : wideFont },
+            width,
+            height,
+            marginLeft: 44,
+            marginBottom: stacked ? 24 : 28,
+            marginTop: 8,
+            marginRight: 20,
+            color: { type: "identity" },
+            x: {
+                type: "utc",
+                domain: [lo, hi],
+                ticks: xTicks,
+                tickFormat: "%Y",
+                label: null,
+            },
+            y: yAxisConfig(),
+            marks: [
+                Plot.frame({ anchor: "left", stroke: "#333" }),
+                Plot.frame({ anchor: "bottom", stroke: "#333" }),
+                Plot.line(modeledRows, {
+                    x: "date",
+                    y: (d) => yOf(d.modeled),
+                    z: "seg",
+                    stroke: (d) => scale.color(d.variant),
+                    strokeWidth: stacked ? 1.3 : 1.5,
+                }),
+                Plot.dot(empDots, {
+                    x: "date",
+                    y: (d) => yOf(d.empirical),
+                    fill: (d) => scale.color(d.variant),
+                    r: stacked ? 1 : 1.1,
+                    fillOpacity: 0.45,
+                }),
+                Plot.tip(
+                    tipPoints,
+                    Plot.pointer({
+                        x: "date",
+                        y: (d) => yOf(d.value),
+                        title: (d) =>
+                            `${scale.name(d.variant)}\n${d3.utcFormat("%Y-%m-%d")(d.date)}\n${d.kind} ${(d.value * 100).toFixed(1)}%`,
+                    }),
+                ),
+            ],
+        });
+    }
+
+    function panelFor(season) {
+        const rows = bySeason.get(season);
+        const modeledRows = modeledLineRows(rows, lineThreshold, lineSlackDays);
+        const empDots = rows.filter((d) => typeof d.empirical === "number");
+        const tipPoints = [];
+        for (const d of modeledRows)
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeled, kind: "MLR" });
+        for (const d of empDots)
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.empirical, kind: "empirical" });
+        const yOf = (v) => (useLogit ? toLogit(clampFreq(v)) : v);
         return Plot.plot({
             style: { fontSize: panelFont },
             width: panelW,
@@ -220,7 +331,7 @@ export function render(container, data, opts = {}) {
             marginRight: 28,
             color: { type: "identity" },
             x: { type: "utc", ticks: tickInterval, tickFormat: "%b %Y", nice: tickInterval, label: null },
-            y,
+            y: yAxisConfig(),
             marks: [
                 Plot.frame({ anchor: "left", stroke: "#333" }),
                 Plot.frame({ anchor: "bottom", stroke: "#333" }),
@@ -231,7 +342,7 @@ export function render(container, data, opts = {}) {
                     stroke: (d) => scale.color(d.variant),
                     strokeWidth: 1.3,
                 }),
-                Plot.dot(rows.filter((d) => typeof d.empirical === "number"), {
+                Plot.dot(empDots, {
                     x: "date",
                     y: (d) => yOf(d.empirical),
                     fill: (d) => scale.color(d.variant),
@@ -250,16 +361,32 @@ export function render(container, data, opts = {}) {
         });
     }
 
+    function buildPanels(totalWidth) {
+        if (isContinuous) {
+            const stacked = totalWidth < FOLD_WIDTH;
+            const bands = continuousBands(continuousRows, stacked ? 2 : 1);
+            const h = stacked ? stackedH : wideH;
+            return bands.map((band) => continuousPanelFor(band, totalWidth, h, stacked));
+        }
+        return seasons.map(panelFor);
+    }
+
     function draw(totalWidth) {
         lastWidth = totalWidth;
-        const cols = Math.max(1, Math.floor((totalWidth + COL_GAP) / (panelW + COL_GAP)));
-        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-        grid.replaceChildren(...seasons.map(panelFor));
+        if (isContinuous) {
+            grid.style.gridTemplateColumns = "1fr";
+            grid.style.gap = `${ROW_GAP}px 0`;
+        } else {
+            const cols = Math.max(1, Math.floor((totalWidth + COL_GAP) / (panelW + COL_GAP)));
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            grid.style.gap = `6px ${COL_GAP}px`;
+        }
+        grid.replaceChildren(...buildPanels(totalWidth));
     }
 
     function measure() {
         const w = opts.width ?? Math.floor(container.clientWidth);
-        return Math.max(panelW, w || panelW * 4);
+        return Math.max(panelW, w || (isContinuous ? 820 : panelW * 4));
     }
 
     // Swap a panel to the new y-mode with the marks gliding: render the new panel,
@@ -284,8 +411,9 @@ export function render(container, data, opts = {}) {
     // Toggle the y-axis with points/lines gliding to their new positions.
     function animateToggle() {
         const oldPanels = [...grid.children];
-        const n = Math.min(oldPanels.length, seasons.length);
-        for (let i = 0; i < n; i++) animatePanelSwap(oldPanels[i], panelFor(seasons[i]));
+        const newPanels = buildPanels(lastWidth || measure());
+        const n = Math.min(oldPanels.length, newPanels.length);
+        for (let i = 0; i < n; i++) animatePanelSwap(oldPanels[i], newPanels[i]);
     }
 
     draw(measure());

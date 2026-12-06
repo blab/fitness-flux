@@ -30,12 +30,12 @@ def gather_direct_fitness(mlr_dir, dataset):
 
     rows = []
     for timepoint in ff_io.seasonal_timepoints(mlr_dir, dataset):
-        numeric = ff_io.timepoint_to_numeric(timepoint)
+        label = "all" if timepoint == "" else f"{ff_io.timepoint_to_numeric(timepoint):g}"
         mlr = ff_io.load_mlr(mlr_dir, dataset, timepoint)
         for variant, ga in ff_io.variant_growth_advantages(mlr).items():
             if variant == "other":
                 continue
-            rows.append((numeric, variant, math.log(ga)))
+            rows.append((label, variant, math.log(ga)))
     return rows
 
 
@@ -45,8 +45,8 @@ def main():
     with open(args.output, "w", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
         writer.writerow(["timepoint", "variant", "log_fitness"])
-        for numeric, variant, log_fitness in rows:
-            writer.writerow([f"{numeric:g}", variant, f"{log_fitness:.6f}"])
+        for label, variant, log_fitness in rows:
+            writer.writerow([label, variant, f"{log_fitness:.6f}"])
     ff_io.log(f"Wrote {len(rows)} direct-fitness rows to {args.output}")
 
 

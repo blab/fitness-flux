@@ -196,6 +196,39 @@
             }
 
             function renderSlopeTime(rows) {
+                if (rows.length && rows[0].date && rows[0].term) {
+                    const kernelRows = rows.filter((d) => !d.kind || d.kind === "kernel");
+                    const parsed = kernelRows.map((d) => ({
+                        ...d,
+                        dateObj: new Date(`${d.date}T00:00:00Z`),
+                        estimate: +d.estimate,
+                        se: +d.se,
+                        lo: +d.estimate - +d.se,
+                        hi: +d.estimate + +d.se,
+                        label: d.term.replace("delta_", "").replace("_muts", ""),
+                    }));
+                    draw(
+                        "plot-slope-time",
+                        Plot.plot({
+                            style: { fontSize: "14px" },
+                            width: 1000,
+                            height: 320,
+                            marginLeft: 60,
+                            marginBottom: 40,
+                            x: { type: "utc", label: null },
+                            y: { label: "Partial slope (Δ fitness per mutation)", labelAnchor: "center", labelArrow: "none" },
+                            color: { legend: true },
+                            marks: [
+                                Plot.frame({ anchor: "left", stroke: "#333" }),
+                                Plot.frame({ anchor: "bottom", stroke: "#333" }),
+                                Plot.ruleY([0], { stroke: "#ddd" }),
+                                Plot.areaY(parsed, { x: "dateObj", y1: "lo", y2: "hi", z: "label", fill: "label", fillOpacity: 0.14 }),
+                                Plot.line(parsed, { x: "dateObj", y: "estimate", z: "label", stroke: "label", strokeWidth: 2 }),
+                            ],
+                        }),
+                    );
+                    return;
+                }
                 const order = [...new Set(rows.map((d) => d.timepoint))].sort();
                 draw(
                     "plot-slope-time",
