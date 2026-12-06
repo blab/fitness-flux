@@ -77,6 +77,12 @@ def parse_args():
     parser.add_argument("--esm-deltas", required=True)
     parser.add_argument("--coefficients", required=True)
     parser.add_argument("--predictions", required=True)
+    parser.add_argument("--slope-trends", default=None)
+    parser.add_argument(
+        "--late-from-date",
+        default="2022-07-01",
+        help="ISO date cutoff for early (<) vs late (>=) when origin_date is present",
+    )
     parser.add_argument("--output", required=True)
     return parser.parse_args()
 
@@ -93,7 +99,7 @@ def branch_key(row):
 
 
 def read_branches(path):
-    """(timepoint, parent, child) -> {timepoint, parent, child, delta_log_fitness, values{region keys}}."""
+    """(timepoint, parent, child) -> {timepoint, origin_date, origin_year, parent, child, delta_log_fitness, values{region keys}}."""
     points = {}
     with open(path) as handle:
         for row in csv.DictReader(handle, delimiter="\t"):
@@ -102,13 +108,19 @@ def read_branches(path):
                 v = to_float(row.get(column))
                 if v is not None:
                     values[key] = v
-            points[branch_key(row)] = {
+            point = {
                 "timepoint": row["timepoint"],
                 "parent": row["parent"],
                 "child": row["child"],
                 "delta_log_fitness": to_float(row["delta_log_fitness"]),
                 "values": values,
             }
+            if row.get("origin_date"):
+                point["origin_date"] = row["origin_date"]
+            oy = to_float(row.get("origin_year"))
+            if oy is not None:
+                point["origin_year"] = oy
+            points[branch_key(row)] = point
     return points
 
 
@@ -201,6 +213,52 @@ def build_predictor_manifest(seen_predictors, seen_esm):
     return manifest
 
 
+def read_slope_trends(path):
+    """Read Gaussian-kernel and yearly partial-slope series from slope_through_time.tsv."""
+    if not path:
+        return None
+    series = []
+    yearly = []
+    with open(path) as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if not reader.fieldnames or "decimal_year" not in reader.fieldnames:
+            return None
+        for row in reader:
+            term = row["term"]
+            key = COLUMN_TO_KEY.get(term, term)
+            est = to_float(row["estimate"])
+            se = to_float(row["se"])
+            ci_half = to_float(row.get("ci_half"))
+            if ci_half is None:
+                ci_half = se
+            entry = {
+                "date": row["date"],
+                "decimal_year": to_float(row["decimal_year"]),
+                "term": term,
+                "key": key,
+                "label": TERM_LABELS.get(term, term),
+                "estimate": est,
+                "se": se,
+                "ci_half": ci_half,
+                "n_eff": to_float(row["n_eff"]),
+            }
+            if row.get("kind") == "yearly":
+                entry["year"] = int(row["date"][:4])
+                entry["bin_label"] = row.get("bin_label") or str(entry["year"])
+                entry["period"] = row.get("period") or ""
+                yearly.append(entry)
+            else:
+                series.append(entry)
+    if not series and not yearly:
+        return None
+    return {
+        "method": "gaussian_kernel_wls",
+        "sigma_years": 0.35,
+        "series": series,
+        "yearly": yearly,
+    }
+
+
 def main():
     args = parse_args()
     points = read_branches(args.branch_deltas)
@@ -208,14 +266,33 @@ def main():
     seen_esm = attach_esm(points, args.esm_deltas)
     seen_lm = attach_predictions(points, args.predictions)
     linear_model = read_linear_model(args.coefficients)
+    slope_trends = read_slope_trends(args.slope_trends)
 
+    has_origin = any("origin_date" in p for p in points.values())
     ordered_points = sorted(
-        points.values(), key=lambda p: (p["timepoint"], p["parent"], p["child"])
+        points.values(),
+        key=lambda p: (
+            p.get("origin_date", p["timepoint"]),
+            p["parent"],
+            p["child"],
+        ),
     )
     seasons = sorted({p["timepoint"] for p in ordered_points})
-    early = [s for s in seasons if s in EARLY_SEASONS]
-    for point in ordered_points:
-        point["period"] = "early" if point["timepoint"] in EARLY_SEASONS else "late"
+    if has_origin:
+        early = [s for s in seasons if s < args.late_from_date[:4]]
+        for point in ordered_points:
+            point["period"] = (
+                "early"
+                if point.get("origin_date", "") < args.late_from_date
+                else "late"
+            )
+        years = [p["origin_year"] for p in ordered_points if "origin_year" in p]
+        date_range = [min(years), max(years)] if years else None
+    else:
+        early = [s for s in seasons if s in EARLY_SEASONS]
+        for point in ordered_points:
+            point["period"] = "early" if point["timepoint"] in EARLY_SEASONS else "late"
+        date_range = None
 
     predictors = build_predictor_manifest(seen_predictors, seen_esm)
     if seen_lm:
@@ -228,8 +305,11 @@ def main():
         "dataset": "sarscov2_lineages",
         "seasons": seasons,
         "early": early,
+        "late_from_date": args.late_from_date if has_origin else None,
+        "date_range": date_range,
         "predictors": predictors,
         "linear_model": linear_model,
+        "slope_trends": slope_trends,
         "points": ordered_points,
     }
 

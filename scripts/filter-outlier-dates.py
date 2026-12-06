@@ -31,6 +31,7 @@ SKIP_CLADES = {"other", "recombinant", "unassigned"}
 SEQ_COUNTS_DTYPES = {
     "location": "string",
     "clade": "string",
+    "variant": "string",
     "sequences": "int64",
 }
 
@@ -122,6 +123,9 @@ def filter_outlier_dates(
     if df.empty:
         return df.copy(), []
 
+    vcol = "variant" if "variant" in df.columns else "clade"
+    out_cols = ["location", vcol, "date", "sequences"]
+
     work = df.copy()
     work["date_dt"] = pd.to_datetime(work["date"])
 
@@ -137,7 +141,7 @@ def filter_outlier_dates(
 
     win_df = work.loc[in_window]
     if win_df.empty:
-        return work[["location", "clade", "date", "sequences"]].copy(), summary
+        return work[out_cols].copy(), summary
 
     for loc, loc_grp in win_df.groupby("location", observed=True):
         d_lo = pd.Timestamp(min_date) if min_date is not None else loc_grp["date_dt"].min()
@@ -147,7 +151,7 @@ def filter_outlier_dates(
         # Pivot daily counts for this location onto a dense calendar grid.
         piv = (
             loc_grp.pivot_table(
-                index="date_dt", columns="clade", values="sequences", aggfunc="sum"
+                index="date_dt", columns=vcol, values="sequences", aggfunc="sum"
             )
             .reindex(all_days)
             .fillna(0.0)
@@ -178,7 +182,7 @@ def filter_outlier_dates(
             lo_bound = active_lo - pad
             hi_bound = active_hi + pad
 
-            clade_rows = loc_grp.index[loc_grp["clade"] == clade]
+            clade_rows = loc_grp.index[loc_grp[vcol] == clade]
             clade_dates = work.loc[clade_rows, "date_dt"]
             outlier_idx = clade_rows[(clade_dates < lo_bound) | (clade_dates > hi_bound)]
             if len(outlier_idx) > 0:
@@ -198,8 +202,8 @@ def filter_outlier_dates(
                     )
                 )
 
-    filtered = work.loc[keep_mask, ["location", "clade", "date", "sequences"]].copy()
-    filtered.sort_values(["location", "clade", "date"], inplace=True)
+    filtered = work.loc[keep_mask, out_cols].copy()
+    filtered.sort_values(["location", vcol, "date"], inplace=True)
     return filtered, summary
 
 

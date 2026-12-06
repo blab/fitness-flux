@@ -203,35 +203,29 @@ Splitting branches into early and late periods shows that the fitness value of a
 
 :::figure{#fig:delta-genome component=lineage-deltas dataset=sarscov2_lineages predictors=s1,rbd,orf1ab,accessory}
 **Lineage-specific amino acid change versus lineage-specific fitness change across regions of the SARS-CoV-2 genome.**
-Each point is one parent-to-child Pango lineage branch in one season: the change in the number of substitutions in a genome region (x) against the change in fitness (y), colored by time from blue (2020) to red (2025), with a least-squares fit per panel.
+Each point is one parent-to-child Pango lineage branch showing the change in the number of substitutions in a genome region (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025), with a least-squares fit per panel.
 The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
-:::
-
-We can track this relationship through time by fitting the regression separately within each season ([@fig:delta-trends]).
-The per-substitution effect on fitness of spike and RBD changes is largest early and erodes toward zero as the readily accessible routes to host adaptation are exhausted, while other regions stay near zero throughout.
-However, across accessory proteins and in ORF1ab there is moderate marginal correlation from 2020 to 2022 between substitutions and fitness change; the multiple regression below shows this to be a confound of co-occurrence with spike rather than an independent effect.
-Although per-substitution effect (ie regression slope) of RBD decays from 2020, the predictive ability of spike S1 and RBD substitutions as measured by Pearson and Spearman correlations stays high through the period with average correlation coefficients of $r$ = 0.72 and $\rho$ = 0.54 for spike S1 and $r$ = 0.70 and $\rho$ = 0.53 for spike RBD.
-
-:::figure{#fig:delta-trends component=lineage-delta-trends dataset=sarscov2_lineages predictors=s1,rbd,orf1ab,accessory}
-**Strength of the mutation–fitness relationship through time.**
-For each season the parent-to-child branches are summarized into one statistic relating change in regional substitutions to change in fitness, with one line per genome region.
-Toggle between the regression slope, Pearson *r*, and Spearman *ρ*.
 :::
 
 The marginal relationships in [@fig:delta-genome] cannot on their own establish which substitutions drive fitness.
 A more evolved lineage accumulates more substitutions across the whole genome, so a region can correlate with fitness merely by co-varying with a genuinely causal region.
 The moderate marginal association of ORF1ab substitutions is a case in point.
 To isolate each region's independent contribution we fit a multiple linear regression of the change in substitution count across four non-overlapping genome regions to per-branch change in fitness ([@fig:delta-multiple]).
-Once spike is controlled for, most of the positive signal sits in the RBD ($\beta$ = 0.064 per substitution, $p < 10^{-20}$), with a smaller contribution from the remainder of S1 ($\beta$ = 0.015, $p = 1.5 \times 10^{-4}$), while the ORF1ab and accessory-protein coefficients collapse to near zero and are no longer distinguishable from no effect ($\beta$ = 0.002, $p$ = 0.32 and $\beta$ = 0.003, $p$ = 0.41, respectively).
-The apparent marginal association of ORF1ab is therefore a confound of its co-occurrence with spike change rather than evidence that ORF1ab substitutions themselves raise fitness.
-The four-region model explains most of the variance in per-pair fitness change ($R^2$ = 0.73), with predicted and observed changes falling along the 1:1 line.
+Once spike is controlled for, most of the positive signal sits in the RBD ($\beta$ = 0.094 per substitution, $p < 10^{-20}$), with a smaller contribution from the remainder of S1 ($\beta$ = 0.033, $p = 9.7 \times 10^{-19}$) and a modest positive effect in accessory genes ($\beta$ = 0.019, $p = 1.7 \times 10^{-9}$), while the ORF1ab coefficient collapses to near zero ($\beta$ = $-0.004$, $p$ = 0.04).
+The apparent positive marginal association of ORF1ab is therefore a confound of its co-occurrence with spike change rather than evidence that ORF1ab substitutions themselves raise fitness.
+The four-region model explains most of the variance in per-branch fitness change ($R^2$ = 0.87), with predicted and observed changes falling along the 1:1 line ([@fig:delta-multiple]A, B).
+Fitting the same four-region model locally through time with a Gaussian kernel over daughter lineage emergence date and in non-overlapping annual bins shows that the per-substitution effect of RBD mutations stays high through mid-2022 ($\beta \approx 0.09\text{–}0.12$) before declining through 2023–2025 ($\beta \approx 0.09 \to 0.04$), while non-RBD S1 stays near $0.02\text{–}0.06$ and ORF1ab and accessory contributions remain small throughout ([@fig:delta-multiple]C).
 
 :::figure{#fig:delta-multiple component=lineage-deltas-model dataset=sarscov2_lineages}
 **Multiple regression of fitness change on non-overlapping genome regions.**
-An ordinary-least-squares fit of the change in fitness on the change in substitution count in four non-overlapping regions of the SARS-CoV-2 genome (spike RBD, spike S1 outside the RBD, ORF1ab, accessory), fit over unique parent-to-child pairs (collapsing observations of a pair that recur across windows).
-The table gives each region's partial estimate.
-The scatter plots each parent-to-child Pango lineage branch's model-predicted change in fitness (x) against its observed change in fitness (y), colored by time from blue (2020) to red (2025) and with dashed 1:1 calibration line.
-The All / Early / Late toggle refits the model over all pairs or the early (Jan 2020–Jun 2022) and late (Jul 2022 onward) subsets, updating both the table and the scatter.
+An ordinary-least-squares fit of the change in fitness on the change in substitution count in four non-overlapping regions of the SARS-CoV-2 genome (spike RBD, spike S1 outside the RBD, ORF1ab, accessory) across all 443 unique parent-to-child Pango lineage branches.
+(A) Model-predicted change in fitness (x) against observed change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025) with dashed 1:1 calibration line.
+(B) Partial regression estimate for each genome region.
+(C) Multiple-regression partial slopes through time.
+Curves show locally weighted multiple-regression partial slopes with a Gaussian kernel ()$\sigma = 0.35$ yr) over daughter lineage emergence date.
+Curves are shaded with $\pm 1$ SE bands.
+Overlaid are non-overlapping Jul–Jun annual partial slope estimates (points with 95% confidence intervals).
+The All / Early / Late toggle refits (A) and (B) over all branches or the early (Jan 2020–Jun 2022) and late (Jul 2022 onward) subsets.
 :::
 
 ### Predicting fitness effects
@@ -246,7 +240,7 @@ Both perform similarly to a plain count of spike S1 substitutions in disambiguat
 
 :::figure{#fig:delta-predictors component=lineage-deltas dataset=sarscov2_lineages predictors=s1,evescape,esm_650M_pretrained,esm_650M_fine_tuned}
 **Lineage-specific predictors versus lineage-specific fitness change.**
-Each point is one parent-to-child Pango lineage branch in one season: change in predictor value (x) against the change in fitness (y), colored by time from blue (2020) to red (2025), with a least-squares fit per panel.
+Each point is one parent-to-child Pango lineage branch: change in predictor value (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025), with a least-squares fit per panel.
 The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
@@ -292,10 +286,10 @@ The shape of the generation-interval distribution enters at second order, inform
 Because the frequency data identify only this relative rate, the second order correction cannot be estimated from frequency dynamics alone.
 The per-generation multiplicative fitness $\mathrm{exp}(f_i) = 1 + s_i$ therefore equals the reproduction-number ratio $R_i / R_{\mathrm{pivot}}$ under a fixed (point) generation interval and is an upper bound under a realistically dispersed interval [@wallinga2006generation], for which the fuller frequency-to-reproduction-number conversion is given in Figgins and Bedford [@figgins2026frequency].
 
-We conduct a parallel MLR analysis of SARS-CoV-2 Pango lineages on 1-year sliding windows (11 windows total).
+We conduct a parallel single-window MLR analysis of SARS-CoV-2 Pango lineages across 2020–2025.
 Because lineages are hierarchically nested, rather than collapsing rare lineages into a shared "other" we roll each lineage with fewer than 500 sequences up into its parent lineage, repeating until every retained lineage clears this count.
-A lineage is additionally retained only if at least 200 sequences are assigned to that lineage itself rather than to a descendant sub-lineage, otherwise it is folded into "other".
-This leaves between 20 and 165 lineages per window (median 79) for SARS-CoV-2.
+A lineage is additionally retained only if at least 200 sequences are assigned to that lineage itself rather than to a descendant sub-lineage, where remaining unassigned or residual sequences are dropped, and the same active-circulation collection-date filter is applied post-collapse (removing 9447 sequences).
+This leaves 452 lineages across 3,553,067 sequences for SARS-CoV-2, fit with a diagonal mass matrix in NUTS.
 Rationale for specific collapse cutoffs is available at [github.com/blab/fitness-flux/tree/main/inclusion-thresholds](https://github.com/blab/fitness-flux/tree/main/inclusion-thresholds).
 
 ### Lineage mutation counts and branch contrasts
@@ -306,11 +300,10 @@ For each lineage we count substitutions relative to the Wuhan-Hu-1 reference.
 We tally these by region: the spike S1 subunit, the receptor-binding domain (RBD, 319–541) within S1, ORF1ab, and the accessory and structural genes (ORF3a, E, M, ORF6, ORF7a, ORF7b, ORF8, N).
 
 We then form parent-to-child branches between hierarchically nested Pango lineages.
-Within each window a lineage's parent is its closest retained ancestor, where the retained set is fixed by the collapsing described above, so lineages that were rolled up into a parent or folded into "other" do not themselves appear as branch endpoints.
-For every branch whose parent and child both carry an MLR fitness estimate in that window, we record the change in substitution count in each genome region and the change in fitness, taken as the difference in their per-window MLR fitness; because both endpoints are estimated against the same window's pivot, this contrast is well defined without scaffolding.
-A branch is recorded once per window in which it appears, so a lineage pair that co-circulates across several windows contributes several observations.
-These per-branch deltas in mutation count and fitness are the unit of the mutational-fitness analyses.
-For the multiple regression we collapse these repeated observations to a single contrast per parent-to-child pair, averaging the per-window fitness change, so that coefficients and $p$-values are not inflated by this pseudoreplication.
+Each retained lineage's parent is its closest retained ancestor, producing 443 unique parent-to-child branches with mutation counts and single-window MLR fitness estimates on both endpoints.
+For each branch we record the change in substitution count in each genome region, the change in fitness (taken directly as the difference in single-window MLR fitness), and the daughter lineage's emergence date (5th percentile of its post-QC collection dates).
+These unique per-branch deltas in mutation count and fitness are the unit of the mutational-fitness analyses.
+To track genomic fitness effects through time, we fit the four-region multiple regression both locally at monthly grid points using Gaussian kernel weights ($\sigma = 0.35$ yr) over daughter emergence date with heteroskedasticity-robust (HC1) sandwich standard errors and separately within non-overlapping Jul–Jun annual bins aligned to the July 2022 split (with 95% Student-$t$ confidence intervals).
 
 ### Mutational fitness predictors
 

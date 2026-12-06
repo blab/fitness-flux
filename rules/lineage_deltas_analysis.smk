@@ -18,6 +18,22 @@ LINEAGE_DELTAS_SEASONS = [
 
 
 def _lineage_deltas_branch_inputs(wildcards):
+    if LINEAGE_DELTAS_DATASET in config["datasets"]:
+        inputs = {
+            "mlr": [f"mlr-estimates/{LINEAGE_DELTAS_DATASET}/mlr_results.json"],
+            "relationships": [
+                f"sequence-counts/{LINEAGE_DELTAS_DATASET}/variant_relationships.tsv"
+            ],
+        }
+        if _uses_post_collapse_outlier_qc(LINEAGE_DELTAS_DATASET):
+            inputs["seq_counts"] = [
+                f"sequence-counts/{LINEAGE_DELTAS_DATASET}/clean_seq_counts.tsv"
+            ]
+        else:
+            inputs["seq_counts"] = [
+                f"sequence-counts/{LINEAGE_DELTAS_DATASET}/collapsed_seq_counts.tsv"
+            ]
+        return inputs
     return {
         "mlr": expand(
             "mlr-estimates/{member}/mlr_results.json",
@@ -135,7 +151,8 @@ rule viz_lineage_deltas_data:
         predictor_deltas = "lineage-deltas-analysis/results/predictor_deltas.tsv",
         esm_deltas = "lineage-deltas-analysis/results/esm_deltas.tsv",
         coefficients = "lineage-deltas-analysis/results/linear_model_coefficients.tsv",
-        predictions = "lineage-deltas-analysis/results/linear_model_predictions.tsv"
+        predictions = "lineage-deltas-analysis/results/linear_model_predictions.tsv",
+        slope_trends = "lineage-deltas-analysis/results/slope_through_time.tsv"
     output:
         deltas = "viz/lineage-deltas/data/sarscov2_lineages.json",
         trends = "viz/lineage-delta-trends/data/sarscov2_lineages.json",
@@ -151,6 +168,7 @@ rule viz_lineage_deltas_data:
             --esm-deltas {input.esm_deltas} \
             --coefficients {input.coefficients} \
             --predictions {input.predictions} \
+            --slope-trends {input.slope_trends} \
             --output {output.deltas} 2>&1 | tee {log}
         cp {output.deltas} {output.trends}
         cp {output.deltas} {output.histograms}
@@ -169,4 +187,5 @@ rule all_lineage_deltas:
         "lineage-deltas-analysis/results/predictor_correlations.tsv",
         "viz/lineage-deltas/data/sarscov2_lineages.json",
         "viz/lineage-delta-trends/data/sarscov2_lineages.json",
+        "viz/lineage-delta-histograms/data/sarscov2_lineages.json",
         "viz/lineage-deltas-model/data/sarscov2_lineages.json"

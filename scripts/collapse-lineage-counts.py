@@ -146,6 +146,7 @@ def main():
     parser.add_argument("--collapse-threshold", type=int, default=1, help="threshold count to collapse lineage into parental lineage")
     parser.add_argument("--min-core-count", type=int, default=None, help="minimum exact-label ('core') count for a lineage to be retained as its own variant; lineages below this are folded into 'other' after roll-up (they are residual mixtures that only reach the threshold by aggregating distant descendants). If omitted, no core off-ramp is applied.")
     parser.add_argument("--aliasing", type=str, default=None, help="optional path to a local Pango alias_key.json; if omitted the file is downloaded from GitHub (needs internet)")
+    parser.add_argument("--drop-other", action="store_true", help="drop the catch-all 'other' category after collapsing and core off-ramp")
     parser.add_argument("--output-seq-counts", type=str, required=True, help="output TSV of collapsed sequence counts")
     args = parser.parse_args()
 
@@ -163,6 +164,10 @@ def main():
         seq_counts = collapse_lineages(seq_counts, args.collapse_threshold, aliasor)
     if args.min_core_count:
         seq_counts = apply_core_offramp(seq_counts, core, args.min_core_count)
+    if args.drop_other:
+        n_other = int(seq_counts.loc[seq_counts["variant"] == "other", "sequences"].sum())
+        print(f"Dropping 'other' after collapse ({n_other:,} sequences)")
+        seq_counts = seq_counts.loc[seq_counts["variant"] != "other"].copy()
     seq_counts = aggregate_counts(seq_counts)
     seq_counts = sort_output(seq_counts)
 

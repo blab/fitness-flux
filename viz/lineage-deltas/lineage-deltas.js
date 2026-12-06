@@ -134,7 +134,16 @@ export function render(container, data, opts = {}) {
         .clamp(true);
     const seasonIndex = new Map(data.seasons.map((s, i) => [s, i]));
     const seasonSpan = Math.max(1, data.seasons.length - 1);
-    const colorOf = (p) => rainbow((seasonIndex.get(p.timepoint) ?? 0) / seasonSpan);
+    const hasOriginYear = data.points.some((p) => typeof p.origin_year === "number");
+    const yearExtent = hasOriginYear
+        ? (data.date_range ?? d3.extent(data.points.map((p) => p.origin_year).filter((v) => typeof v === "number")))
+        : null;
+    const yearLo = yearExtent ? Math.floor(yearExtent[0]) : 0;
+    const yearHi = yearExtent ? Math.ceil(yearExtent[1]) : 1;
+    const colorOf = (p) =>
+        hasOriginYear && typeof p.origin_year === "number"
+            ? rainbow((p.origin_year - yearLo) / Math.max(1e-6, yearHi - yearLo))
+            : rainbow((seasonIndex.get(p.timepoint) ?? 0) / seasonSpan);
 
     // Per-panel point arrays (full set; fixed positions) + fixed domains.
     const panelPoints = new Map();
@@ -152,6 +161,7 @@ export function render(container, data, opts = {}) {
                     y: p.delta_log_fitness,
                     period: p.period,
                     timepoint: p.timepoint,
+                    origin_date: p.origin_date ?? null,
                     parent: p.parent,
                     child: p.child,
                     color: colorOf(p),
@@ -345,7 +355,7 @@ export function render(container, data, opts = {}) {
                         x: "x",
                         y: "y",
                         title: (d) =>
-                            `${d.parent} → ${d.child}\nseason ${d.timepoint}\nΔ ${labelOf(key)} ${d.x}\nΔ fitness ${d.y.toFixed(3)}`,
+                            `${d.parent} → ${d.child}\n${d.origin_date ? `emerged ${d.origin_date}` : `season ${d.timepoint}`}\nΔ ${labelOf(key)} ${d.x}\nΔ fitness ${d.y.toFixed(3)}`,
                     }),
                 ),
             ],

@@ -50,19 +50,19 @@ or just run the full build — provisioning runs automatically as an upstream de
 
 ### Sequence counts
 
-Daily clade and Pango-lineage sequence counts are provisioned to the `sequence-counts/` directory, with active-circulation date QC (`scripts/filter-outlier-dates.py`) applied to single-window SARS-CoV-2 clades, rare/recombinant/unassigned clades dropped for clade datasets, and rare Pango lineages rolled up into their parents. Run
+Daily clade and Pango-lineage sequence counts are provisioned to the `sequence-counts/` directory, with rare Pango lineages rolled up into their parents, active-circulation date QC (`scripts/filter-outlier-dates.py`) applied to SARS-CoV-2 clades and collapsed Pango lineages, and rare/recombinant/unassigned sequences dropped. Run
 ```
 nextstrain build . all_sequence_counts all_variant_relationships
 ```
 to produce, for each dataset, the collapsed counts and the lineage parent–child relationships
 ```
 sequence-counts/sarscov2_clades/collapsed_seq_counts.tsv
-sequence-counts/sarscov2_lineages_2020/variant_relationships.tsv
+sequence-counts/sarscov2_lineages/variant_relationships.tsv
 ```
 
 ### MLR estimates
 
-Fit multinomial logistic regression (MLR) with the [evofr package](https://github.com/blab/evofr) in a single anchored multi-year window for clades (`sarscov2_clades` 2020–2025; `h3n2_clades` 2016–2025) and on 1-year sliding windows for SARS-CoV-2 Pango lineages:
+Fit multinomial logistic regression (MLR) with the [evofr package](https://github.com/blab/evofr) in a single anchored multi-year window for each dataset (`sarscov2_clades` and `sarscov2_lineages` 2020–2025; `h3n2_clades` 2016–2025):
 ```
 nextstrain build . all_mlr_estimates
 ```
@@ -73,7 +73,7 @@ mlr-estimates/sarscov2_clades/mlr_results.json
 
 ### Fitness-flux analysis
 
-For single-window clade fits, all clades share one connected MLR scale directly (anchored at the founding clade); for windowed Pango-lineage fits, `fitness_flux_scaffold_fitness` scaffolds per-window estimates onto a single scale. The `all_fitness_flux` target computes mean population fitness, fitness variance, and fitness flux through time:
+All variants in each single-window fit share one connected MLR scale directly (shifted so the founding variant sits at zero). The `all_fitness_flux` target computes mean population fitness, fitness variance, and fitness flux through time:
 ```
 nextstrain build . all_fitness_flux
 ```

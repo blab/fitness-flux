@@ -28,19 +28,28 @@ def parse_pool_scale(cf_m):
     return pool_scale
 
 class NUTS_from_MAP:
-    def __init__(self, num_warmup, num_samples, iters, lr):
+    def __init__(self, num_warmup, num_samples, iters, lr, dense_mass=None):
         self.num_warmup = num_warmup
         self.num_samples = num_samples
         self.iters = iters
         self.lr = lr
+        self.dense_mass = dense_mass
 
     def fit(self, model, data, name=None):
         init_strat, _ = ef.init_to_MAP(model, data, iters=self.iters, lr=self.lr)
+        # Dense mass matrix scales O(V^2) in parameters: great for clades
+        # (V <= 100), infeasible for wide Pango-lineage fits (V ~ 450).
+        use_dense = (
+            self.dense_mass
+            if self.dense_mass is not None
+            else (len(data.var_names) <= 100)
+        )
+        print(f"NUTS mass matrix: {'dense' if use_dense else 'diagonal'} (V={len(data.var_names)})")
         inference_method = ef.InferNUTS(
             num_warmup=self.num_warmup,
             num_samples=self.num_samples,
             init_strategy=init_strat,
-            dense_mass=True,
+            dense_mass=use_dense,
             predict_obs=False,
         )
         return inference_method.fit(model, data, name=name)
@@ -238,19 +247,29 @@ def make_raw_freq_tidy(data, location, window=7):
         "location": [location]
     }
 
-    # Tidy entries
+    # Tidy entries (for wide lineage fits, omit exact-zero rounded entries to
+    # keep mlr_results.json compact — ~20 MB instead of ~220 MB — and use
+    # 4 decimals so low-frequency lineages during peak sequencing stay nonzero).
+    sparse_wide = len(variants) > 100
+    decimals = 4 if sparse_wide else 3
     entries = []
     for v, variant in enumerate(variants):
         for day, d in date_map.items():
+            raw = weekly_raw_freq[d, v]
+            if np.isnan(raw):
+                if sparse_wide:
+                    continue
+                val = None
+            else:
+                val = float(np.around(raw, decimals=decimals))
+                if sparse_wide and val == 0.0:
+                    continue
             entries.append({
                 "location": location,
                 "site": "weekly_raw_freq",
                 "variant": variant,
                 "date": day.strftime("%Y-%m-%d"),
-                "value": (
-                    None
-                    if np.isnan(weekly_raw_freq[d, v])
-                    else np.around(weekly_raw_freq[d, v], decimals=3))
+                "value": val,
             })
 
     return {"metadata": metadata, "data": entries}
@@ -278,6 +297,8 @@ def make_modeled_freq_tidy(data, samples, location):
         "location": [location],
         "ps": ["median"],
     }
+    sparse_wide = len(variants) > 100
+    decimals = 4 if sparse_wide else 3
     entries = []
     n_variants = median_freq.shape[1]
     for v, variant in enumerate(variants):
@@ -285,13 +306,21 @@ def make_modeled_freq_tidy(data, samples, location):
             continue
         for day, d in date_map.items():
             value = median_freq[d, v]
+            if np.isnan(value):
+                if sparse_wide:
+                    continue
+                val = None
+            else:
+                val = float(np.around(value, decimals=decimals))
+                if sparse_wide and val == 0.0:
+                    continue
             entries.append({
                 "location": location,
                 "site": "freq",
                 "variant": variant,
                 "date": day.strftime("%Y-%m-%d"),
                 "ps": "median",
-                "value": None if np.isnan(value) else float(np.around(value, decimals=3)),
+                "value": val,
             })
     return {"metadata": metadata, "data": entries}
 
@@ -639,6 +668,11 @@ if __name__ == "__main__":
         pivot = args.pivot
     print("pivot", pivot)
 
+    # Load Pango aliasor upfront (before MCMC) so any network/file error fails fast.
+    aliasor = None
+    if args.generation_time_pre_omicron is not None and args.variant_classification == "lineages":
+        aliasor = load_aliasor(args.aliasing)
+
     # Fit or load model results
     if fit:
         print("Fitting model")
@@ -671,12 +705,6 @@ if __name__ == "__main__":
             config.config["settings"], "ps", dflt=[0.5, 0.8, 0.95]
         )
         data_name = args.data_name or config.config["data"]["name"]
-
-        # Per-variant generation time (pre- vs post-Omicron); no-op when the
-        # pre-Omicron flag is absent, preserving single-tau behavior (e.g. H3N2).
-        aliasor = None
-        if args.generation_time_pre_omicron is not None and args.variant_classification == "lineages":
-            aliasor = load_aliasor(args.aliasing)
 
         export_results(
             multi_posterior, ps, export_path, data_name, hier,

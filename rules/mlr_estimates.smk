@@ -48,7 +48,7 @@ def _generation_time_options(dataset):
 
 rule mlr_model:
     input:
-        sequence_counts = "sequence-counts/{dataset}/collapsed_seq_counts.tsv"
+        sequence_counts = _final_seq_counts_input
     output:
         # Note this output is not used in the shell command because it is one of the many
         # files generated and output to the export path.

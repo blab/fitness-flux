@@ -7,18 +7,7 @@
 datasets:
   - sarscov2_clades
   - h3n2_clades
-  - sarscov2_lineages_2020
-  - sarscov2_lineages_2020-21
-  - sarscov2_lineages_2021
-  - sarscov2_lineages_2021-22
-  - sarscov2_lineages_2022
-  - sarscov2_lineages_2022-23
-  - sarscov2_lineages_2023
-  - sarscov2_lineages_2023-24
-  - sarscov2_lineages_2024
-  - sarscov2_lineages_2024-25
-  - sarscov2_lineages_2025
-  # - sarscov2_lineages_2025-26
+  - sarscov2_lineages
 
 # Per-virus metadata provisioning (the provision_metadata rule): stream the
 # Nextstrain metadata from S3, subset to these columns, and recompress to the
@@ -55,13 +44,13 @@ generation_time:
 mutation_counts:
   nextclade_url: "https://nextstrain.org/nextclade/nextstrain/sars-cov-2/wuhan-hu-1/orfs"
 
-# Single-window clade analyses spanning the full study period (2020-2025 for
-# SARS-CoV-2; 2016-2025 for H3N2). Anchored logits in evofr eliminate multi-year
-# intercept underflow, removing the need for sliding windows and scaffolding at
-# the clade level. Outlier collection dates outside each clade's active
-# circulation envelope are filtered per clade before MLR, and rare/recombinant/
-# unassigned clades are dropped rather than pooled into a single multi-year
-# constant-fitness "other" category.
+# Single-window analyses spanning the full study period (2020-2025 for
+# SARS-CoV-2 clades and Pango lineages; 2016-2025 for H3N2). Anchored logits in
+# evofr eliminate multi-year intercept underflow, removing the need for sliding
+# windows and scaffolding. Outlier collection dates outside each variant's
+# active circulation envelope are filtered before MLR (post-collapse for Pango
+# lineages), and rare/recombinant/unassigned variants are dropped rather than
+# pooled into a single multi-year constant-fitness "other" category.
 # H3N2 uses a 2-week (14-day) empirical-frequency smoothing window since it is
 # sparser than SARS-CoV-2 (which keeps the 7-day default).
 
@@ -98,10 +87,7 @@ h3n2_clades:
   pivot: "G.1.1.1"
   raw_freq_window: 14
 
-# Legacy windowed clade blocks removed in favor of single-window sarscov2_clades
-# and h3n2_clades above. Pango-lineage datasets below remain 1-year sliding
-# windows for per-season parent-to-child phylogenetic contrasts.
-sarscov2_lineages_2020:
+sarscov2_lineages:
   variant_classification: "pango_lineages"
   local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
   seq_count_options: >-
@@ -109,128 +95,13 @@ sarscov2_lineages_2020:
     --filter-columns QC_overall_status country
     --filter-query "QC_overall_status != 'bad' & country == 'USA'"
   min_date: "2020-01-01"
-  max_date: "2020-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2020-21:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2020-07-01"
-  max_date: "2021-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2021:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2021-01-01"
-  max_date: "2021-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2021-22:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2021-07-01"
-  max_date: "2022-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2022:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2022-01-01"
-  max_date: "2022-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2022-23:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2022-07-01"
-  max_date: "2023-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2023:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2023-01-01"
-  max_date: "2023-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2023-24:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2023-07-01"
-  max_date: "2024-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2024:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2024-01-01"
-  max_date: "2024-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2024-25:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2024-07-01"
-  max_date: "2025-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
-sarscov2_lineages_2025:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2025-01-01"
   max_date: "2025-12-31"
   collapse_threshold: 500
   min_core_count: 200
-sarscov2_lineages_2025-26:
-  variant_classification: "pango_lineages"
-  local_metadata: "data/sarscov2_merged_metadata.tsv.zst"
-  seq_count_options: >-
-    --clade-column Nextclade_pango
-    --filter-columns QC_overall_status country
-    --filter-query "QC_overall_status != 'bad' & country == 'USA'"
-  min_date: "2025-07-01"
-  max_date: "2026-06-30"
-  collapse_threshold: 500
-  min_core_count: 200
+  outlier_window_days: 14
+  outlier_min_window_count: 10
+  outlier_min_freq: 0.01
+  outlier_pad_days: 60
+  drop_other: true
+  pivot: "BA.5"
 mlr_config: "defaults/mlr-config.yaml"

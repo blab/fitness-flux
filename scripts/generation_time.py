@@ -45,8 +45,8 @@ def is_omicron_lineage(lineage: str, aliasor) -> Optional[bool]:
         full = lineage
     if full.startswith("B.1.1.529"):
         return True
-    if lineage.startswith("X"):
-        return lineage.split(".")[0] not in _PRE_OMICRON_RECOMBINANTS
+    if full.startswith("X"):
+        return full.split(".")[0] not in _PRE_OMICRON_RECOMBINANTS
     return False
 
 

@@ -85,9 +85,26 @@ rule filter_outlier_dates:
             --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
         """
 
+def _uses_post_collapse_outlier_qc(dataset):
+    """Pango-lineage datasets collapse rare sublineages into parents first, then
+    filter active-circulation date outliers on the collapsed counts."""
+    ds = config.get(dataset, {})
+    return (ds.get("collapse_threshold") or 1) > 1 and ds.get("outlier_pad_days") is not None
+
+
+def _final_seq_counts_input(wildcards):
+    if _uses_post_collapse_outlier_qc(wildcards.dataset):
+        return f"sequence-counts/{wildcards.dataset}/clean_seq_counts.tsv"
+    return f"sequence-counts/{wildcards.dataset}/collapsed_seq_counts.tsv"
+
+
 def _prepare_clade_input(wildcards):
-    """Route through filter_outlier_dates only when outlier_pad_days is set."""
-    if config.get(wildcards.dataset, {}).get("outlier_pad_days") is not None:
+    """Route clade datasets through pre-prepare filter_outlier_dates when
+    outlier_pad_days is set (collapsed lineage datasets filter post-collapse)."""
+    if (
+        config.get(wildcards.dataset, {}).get("outlier_pad_days") is not None
+        and not _uses_post_collapse_outlier_qc(wildcards.dataset)
+    ):
         return f"sequence-counts/{wildcards.dataset}/filtered_seq_counts.tsv"
     return f"sequence-counts/{wildcards.dataset}/seq_counts.tsv"
 
@@ -140,19 +157,51 @@ rule collapse_sequence_counts:
     params:
         collapse_threshold = lambda wildcards: _get_prepare_data_option(wildcards, 'collapse_threshold'),
         min_core_count = lambda wildcards: _get_prepare_data_option(wildcards, 'min_core_count'),
+        drop_other = lambda wildcards: _get_prepare_data_flag(wildcards, 'drop_other')
     shell:
         """
         python ./scripts/collapse-lineage-counts.py \
             --seq-counts {input.sequence_counts} \
             {params.collapse_threshold} \
             {params.min_core_count} \
+            {params.drop_other} \
+            --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
+        """
+
+rule filter_collapsed_outlier_dates:
+    """Filter per-lineage collection-date outliers outside each collapsed Pango
+    lineage's padded active circulation span (post-collapse so rolled-up rare
+    sublineages are included in active-span detection and cleaned too)."""
+    input:
+        sequence_counts = "sequence-counts/{dataset}/collapsed_seq_counts.tsv"
+    output:
+        sequence_counts = "sequence-counts/{dataset}/clean_seq_counts.tsv"
+    log:
+        "logs/{dataset}/filter_collapsed_outlier_dates.txt"
+    params:
+        min_date = lambda wildcards: _get_prepare_data_option(wildcards, 'min_date'),
+        max_date = lambda wildcards: _get_prepare_data_option(wildcards, 'max_date'),
+        window_days = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_window_days'),
+        min_window_count = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_min_window_count'),
+        min_freq = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_min_freq'),
+        pad_days = lambda wildcards: _get_prepare_data_option(wildcards, 'outlier_pad_days'),
+    shell:
+        """
+        python ./scripts/filter-outlier-dates.py \
+            --seq-counts {input.sequence_counts} \
+            {params.min_date} \
+            {params.max_date} \
+            {params.window_days} \
+            {params.min_window_count} \
+            {params.min_freq} \
+            {params.pad_days} \
             --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
         """
 
 rule pango_relationships:
     "Prepare Pango relationships based on sequence counts"
     input:
-        sequence_counts = "sequence-counts/{dataset}/collapsed_seq_counts.tsv",
+        sequence_counts = _final_seq_counts_input,
     output:
         relationships = "sequence-counts/{dataset}/variant_relationships.tsv"
     log:
