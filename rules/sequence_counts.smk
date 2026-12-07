@@ -1,6 +1,7 @@
 """
 Summarize sequence counts from existing metadata for a particular dataset
 """
+import json
 
 rule all_sequence_counts:
     input:
@@ -29,6 +30,44 @@ rule summarize_clade_sequence_counts:
             --metadata {input.subset_metadata} \
             --output {output.clade_seq_counts} \
             {params.seq_count_options}
+        """
+
+def _raw_seq_counts_input(wildcards):
+    """Return overridden clade counts when the dataset configures
+    `clade_pango_overrides`, otherwise raw `seq_counts.tsv`."""
+    if config.get(wildcards.dataset, {}).get("clade_pango_overrides"):
+        return f"sequence-counts/{wildcards.dataset}/overridden_seq_counts.tsv"
+    return f"sequence-counts/{wildcards.dataset}/seq_counts.tsv"
+
+rule override_clade_counts:
+    """Temporarily reassign sequence counts for newly designated clades from
+    their Pango lineages in local metadata until upstream Nextclade/GenBank
+    metadata propagates the new clade calls."""
+    input:
+        seq_counts = "sequence-counts/{dataset}/seq_counts.tsv",
+        subset_metadata = lambda w: config[w.dataset]["local_metadata"]
+    output:
+        clade_seq_counts = "sequence-counts/{dataset}/overridden_seq_counts.tsv"
+    log:
+        "logs/{dataset}/override_clade_counts.txt"
+    params:
+        seq_count_options = lambda w: config[w.dataset]["seq_count_options"],
+        overrides = lambda w: json.dumps(
+            config[w.dataset].get("clade_pango_overrides", {}),
+            sort_keys=True,
+        ),
+        pango_column = lambda w: config[w.dataset].get(
+            "clade_override_pango_column", "Nextclade_pango"
+        )
+    shell:
+        """
+        python ./scripts/override-clade-counts.py \
+            --seq-counts {input.seq_counts} \
+            --metadata {input.subset_metadata} \
+            --pango-column {params.pango_column} \
+            --overrides {params.overrides:q} \
+            {params.seq_count_options} \
+            --output {output.clade_seq_counts} 2>&1 | tee {log}
         """
 
 def _get_prepare_data_option(wildcards, option_name):
@@ -60,7 +99,7 @@ rule filter_outlier_dates:
     typos or low-level lab reference contamination) outside each clade's padded
     active circulation span before preparing clade counts for MLR."""
     input:
-        sequence_counts = "sequence-counts/{dataset}/seq_counts.tsv"
+        sequence_counts = _raw_seq_counts_input
     output:
         sequence_counts = "sequence-counts/{dataset}/filtered_seq_counts.tsv"
     log:
@@ -106,7 +145,7 @@ def _prepare_clade_input(wildcards):
         and not _uses_post_collapse_outlier_qc(wildcards.dataset)
     ):
         return f"sequence-counts/{wildcards.dataset}/filtered_seq_counts.tsv"
-    return f"sequence-counts/{wildcards.dataset}/seq_counts.tsv"
+    return _raw_seq_counts_input(wildcards)
 
 rule prepare_clade_data:
     """Preparing clade counts for analysis"""

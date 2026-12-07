@@ -54,6 +54,13 @@ sarscov2_clades:
     --clade-column clade_nextstrain
     --filter-columns QC_overall_status country
     --filter-query "QC_overall_status != 'bad' & country == 'USA'"
+  # Temporary Pango-to-clade overrides for newly designated Nextstrain clades
+  # (nextstrain/ncov#1235 -> 26G, nextstrain/ncov#1236 -> 26H) until upstream
+  # Nextclade and open GenBank metadata propagate them. Idempotent once
+  # upstream clade_nextstrain matches; remove this block when no longer needed.
+  clade_pango_overrides:
+    "26G": ["SW.2.1"]
+    "26H": ["ST.1"]
   min_date: "2020-01-01"
   max_date: "2026-09-30"
   outlier_window_days: 14
