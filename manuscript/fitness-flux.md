@@ -9,17 +9,17 @@ affiliations:
   - id: hhmi
     name: Howard Hughes Medical Institute, Seattle, WA, USA
 date: 2026-07-10
-updated: 2026-11-30
+updated: 2026-12-07
 version:
-  name: v1.1.1
-  url: https://github.com/blab/fitness-flux/releases/tag/v1.1.1
+  name: v2.0.0
+  url: https://github.com/blab/fitness-flux/releases/tag/v2.0.0
 links:
   - name: github.com
     url: https://github.com/blab/fitness-flux
   - name: bedford.io
     url: https://bedford.io/papers/bedford-fitness-flux
   - name: elifesciences.org
-    url: https://elifesciences.org/reviewed-preprints/112601v1
+    url: https://elifesciences.org/reviewed-preprints/112601
 citation: "Bedford T. 2026. Fitness flux in SARS-CoV-2 and influenza H3N2. eLife 15: RP112601."  
 ---
 
