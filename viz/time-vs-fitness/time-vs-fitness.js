@@ -1,19 +1,17 @@
 // Fitness through time: each variant is a horizontal violin whose half-height is
-// proportional to its empirical frequency. Two y-axis modes, toggled in the UI:
-//   • "flux"     — y is the variant's fixed scaffolded log fitness (cumulative
-//                  fitness flux); each blob sits at a constant height.
-//   • "relative" — y is log fitness relative to the daily population mean:
-//                  log_fitness_i − log(f̄(t)), with f̄(t) = Σ_i x_i e^{log_fitness_i}.
-//                  Blobs start above 0, drift down as the mean rises, and fade past 0.
+// proportional to its empirical frequency and whose y-position is cumulative
+// fitness flux. When time-varying clade fits are provided, a "Constant fitness" /
+// "Varying fitness" toggle switches between flat per-clade log fitness and
+// smooth time-varying clade trajectories y_v(t) = Phi(t) + s_v(t).
 //
 // Adapted from fitness-flux@da79fa9:viz/fitness-flux.html (renderFitnessFlux,
 // drawFitnessFlux) on 2026-06-19.
 //
 // data = {
-//   fitnessFlux: Array<{ variant, date (ISO string), log_fitness (number), emp_freq (number) }>,
+//   fitnessFlux: Array<{ variant, date (ISO string), log_fitness (number), log_fitness_varying?: (number), emp_freq (number) }>,
 //   colors:      Array<{ variant, color, display_name, is_major, order }>
 // }
-// opts = { mode?: "inline"|"slide"|"dashboard", measure?: "flux"|"relative", width?, height? }
+// opts = { mode?: "inline"|"slide"|"dashboard", fitness?: "constant"|"varying", regressions?: string, width?, height? }
 //
 // Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
 // Returns { element, resize(width?, height?), destroy() }.
@@ -46,11 +44,11 @@ function linearFitSlope(points) {
 }
 
 // Wave velocity from the dominant variant (freq > 0.5) at each date — flux mode only.
-function slopeText(points) {
+function slopeText(points, fitOf) {
     const dominant = [];
     for (const [, rows] of d3.group(points, (d) => +d.date)) {
         const top = d3.greatest(rows, (d) => d.empFreq);
-        if (top && top.empFreq > 0.5) dominant.push([decimalYear(top.date), top.logFitness]);
+        if (top && top.empFreq > 0.5) dominant.push([decimalYear(top.date), fitOf(top)]);
     }
     const slope = linearFitSlope(dominant);
     return slope && slope > 0
@@ -147,9 +145,9 @@ function placeRegressionLabels(plotEl, segments) {
     }
 }
 
-const MEASURES = [
-    ["flux", "Cumulative fitness flux"],
-    ["relative", "Relative to population average"],
+const FITNESS_MODELS = [
+    ["varying", "Varying fitness"],
+    ["constant", "Constant fitness"],
 ];
 
 export function render(container, data, opts = {}) {
@@ -157,14 +155,16 @@ export function render(container, data, opts = {}) {
     const axisFont = mode === "slide" ? "16px" : "14px";
     const legendFont = mode === "slide" ? "15px" : "14px";
     let height = opts.height ?? (mode === "slide" ? 480 : 430);
-    let measure = opts.measure === "relative" ? "relative" : "flux";
 
     const scale = colorScale(data.colors);
+    const hasVarying = data.fitnessFlux.some((d) => typeof d.log_fitness_varying === "number");
+    let fitnessModel = hasVarying && opts.fitness !== "constant" ? "varying" : "constant";
     const points = data.fitnessFlux.map((d) => ({
         variant: d.variant,
         date: d.date instanceof Date ? d.date : new Date(d.date),
         empFreq: d.emp_freq,
         logFitness: d.log_fitness,
+        logFitnessVarying: typeof d.log_fitness_varying === "number" ? d.log_fitness_varying : d.log_fitness,
     }));
 
     // Darker stroke per variant for the blob centerline — a stable hex string per
@@ -176,60 +176,52 @@ export function render(container, data, opts = {}) {
         ]),
     );
 
-    // Per-day population mean log fitness: log( Σ x_i e^{logFitness_i} / Σ x_i ).
-    // Normalized by Σ x_i since the >1% data cutoff leaves daily sums a touch under 1.
-    const logBarFByDate = new Map();
-    for (const [date, rows] of d3.group(points, (d) => +d.date)) {
-        let num = 0, den = 0;
-        for (const r of rows) {
-            num += r.empFreq * Math.exp(r.logFitness);
-            den += r.empFreq;
+    const byDate = d3.group(points, (d) => +d.date);
+    const parsedRegressions = parseRegressions(opts.regressions);
+
+    function prepareModelState(fitOf) {
+        // Population mean log fitness f̄(t) = Σ x_v f_v (the fitness-flux trajectory),
+        // normalized by Σ x_v since the >1% data cutoff leaves daily sums a touch under 1.
+        const meanLogFitPoints = [];
+        for (const [date, rows] of byDate) {
+            let linNum = 0, den = 0;
+            for (const r of rows) {
+                linNum += r.empFreq * fitOf(r);
+                den += r.empFreq;
+            }
+            if (den > 0) meanLogFitPoints.push([decimalYear(date), linNum / den]);
         }
-        if (den > 0) logBarFByDate.set(date, Math.log(num / den));
+        const [fluxLo, fluxHi] = d3.extent(points, fitOf);
+        const spanFlux = fluxHi - fluxLo;
+        const segments = parsedRegressions
+            .map(({ lo, hi, below }) => {
+                const seg = meanLogFitPoints.filter(([x]) => x >= lo && x < hi);
+                const fit = linearFit(seg);
+                if (!fit) return null;
+                const xs = seg.map(([x]) => x);
+                const x0 = Math.min(...xs), x1 = Math.max(...xs);
+                const doubling = fit.slope > 0 ? Math.log(2) / fit.slope : null;
+                return {
+                    link: {
+                        x1: dateFromDecimalYear(x0), y1: fit.intercept + fit.slope * x0,
+                        x2: dateFromDecimalYear(x1), y2: fit.intercept + fit.slope * x1,
+                    },
+                    t: doubling
+                        ? `doubling ${doubling < 1 ? `${Math.round(doubling * 12)} mo` : `${doubling.toFixed(1)} yr`}`
+                        : "",
+                    below,
+                };
+            })
+            .filter(Boolean);
+        const annotation = segments.length ? "" : slopeText(points, fitOf);
+        return { fitOf, spanFlux, segments, annotation };
     }
-    const yOf = (d) =>
-        measure === "relative" ? d.logFitness - logBarFByDate.get(+d.date) : d.logFitness;
 
-    // Half-height tracks the current view's y-axis span (per mode), so blobs are
-    // the same visual thickness in both modes and across datasets.
-    const [fluxLo, fluxHi] = d3.extent(points, (d) => d.logFitness);
-    const [relLo, relHi] = d3.extent(points, (d) => d.logFitness - logBarFByDate.get(+d.date));
-    const spanFlux = fluxHi - fluxLo;
-    const spanRel = relHi - relLo;
-    const halfHeightFor = (m) =>
-        HALF_HEIGHT_FRACTION * (m === "relative" ? spanRel : spanFlux);
-
-    // Population mean log fitness f̄(t) = Σ x_v f_v (the fitness-flux trajectory),
-    // fit piecewise over the ranges in opts.regressions and drawn as gray lines below.
-    const meanLogFitPoints = [];
-    for (const [date, rows] of d3.group(points, (d) => +d.date)) {
-        let num = 0, den = 0;
-        for (const r of rows) { num += r.empFreq * r.logFitness; den += r.empFreq; }
-        if (den > 0) meanLogFitPoints.push([decimalYear(date), num / den]);
-    }
-    const segments = parseRegressions(opts.regressions)
-        .map(({ lo, hi, below }) => {
-            const seg = meanLogFitPoints.filter(([x]) => x >= lo && x < hi);
-            const fit = linearFit(seg);
-            if (!fit) return null;
-            const xs = seg.map(([x]) => x);
-            const x0 = Math.min(...xs), x1 = Math.max(...xs);
-            const doubling = fit.slope > 0 ? Math.log(2) / fit.slope : null;
-            return {
-                link: {
-                    x1: dateFromDecimalYear(x0), y1: fit.intercept + fit.slope * x0,
-                    x2: dateFromDecimalYear(x1), y2: fit.intercept + fit.slope * x1,
-                },
-                t: doubling
-                    ? `doubling ${doubling < 1 ? `${Math.round(doubling * 12)} mo` : `${doubling.toFixed(1)} yr`}`
-                    : "",
-                below,
-            };
-        })
-        .filter(Boolean);
-    // Explicit regression ranges label each line on the plot; otherwise fall back to
-    // the single dominant-variant slope annotation in the header.
-    const annotation = segments.length ? "" : slopeText(points);
+    const modelStates = {
+        constant: prepareModelState((d) => d.logFitness),
+        varying: hasVarying ? prepareModelState((d) => d.logFitnessVarying) : null,
+    };
+    const activeState = () => modelStates[fitnessModel] ?? modelStates.constant;
 
     // No font family is set here or on the Plot svg: the figure inherits the
     // host's (press's --figure-font), as the other components do.
@@ -243,20 +235,24 @@ export function render(container, data, opts = {}) {
         return Math.max(MIN_PLOT, w || 820);
     }
 
-    function buildToggle() {
+    function buildSegmented(options, activeKey, ariaLabel, onSelect) {
         const wrap = document.createElement("div");
+        wrap.setAttribute("role", "group");
+        wrap.setAttribute("aria-label", ariaLabel);
         Object.assign(wrap.style, {
             display: "inline-flex",
             border: "1px solid #ccc",
             borderRadius: "5px",
             overflow: "hidden",
             fontSize: "13px",
+            flex: "0 0 auto",
         });
-        MEASURES.forEach(([key, label], i) => {
-            const active = key === measure;
+        options.forEach(([key, label], i) => {
+            const active = key === activeKey;
             const button = document.createElement("button");
             button.type = "button";
             button.textContent = label;
+            button.setAttribute("aria-pressed", String(active));
             Object.assign(button.style, {
                 border: "none",
                 borderLeft: i ? "1px solid #ccc" : "none",
@@ -267,9 +263,8 @@ export function render(container, data, opts = {}) {
                 color: active ? "#fff" : "#555",
             });
             button.addEventListener("click", () => {
-                if (measure === key) return;
-                measure = key;
-                animateToggle();
+                if (activeKey === key) return;
+                onSelect(key);
             });
             wrap.appendChild(button);
         });
@@ -278,26 +273,38 @@ export function render(container, data, opts = {}) {
 
     function draw(totalWidth) {
         lastWidth = totalWidth;
-        const relative = measure === "relative";
-        const halfHeight = halfHeightFor(measure);
+        const st = activeState();
+        const yOf = st.fitOf;
+        const halfHeight = HALF_HEIGHT_FRACTION * st.spanFlux;
+        const segments = st.segments;
         root.replaceChildren();
 
-        // Header row: slope annotation on the left (flux mode only), mode toggle on
-        // the right. Always rendered with the toggle so switching modes doesn't
-        // shift the plot vertically.
-        const header = document.createElement("div");
-        Object.assign(header.style, {
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "16px",
-            margin: "0 0 4px",
-        });
-        const note = document.createElement("div");
-        Object.assign(note.style, { fontSize: "13px", color: "#555" });
-        note.textContent = !relative && annotation ? annotation : "";
-        header.append(note, buildToggle());
-        root.appendChild(header);
+        // Header row: slope annotation on the left (when no explicit regressions),
+        // Constant/Varying fitness toggle on the right when varying data exists.
+        if (hasVarying || st.annotation) {
+            const header = document.createElement("div");
+            Object.assign(header.style, {
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "8px 16px",
+                margin: "0 0 4px",
+            });
+            const note = document.createElement("div");
+            Object.assign(note.style, { fontSize: "13px", color: "#555" });
+            note.textContent = st.annotation;
+            header.appendChild(note);
+            if (hasVarying) {
+                header.appendChild(
+                    buildSegmented(FITNESS_MODELS, fitnessModel, "Fitness model", (key) => {
+                        fitnessModel = key;
+                        animateToggle();
+                    }),
+                );
+            }
+            root.appendChild(header);
+        }
 
         const figRow = document.createElement("div");
         Object.assign(figRow.style, {
@@ -351,18 +358,13 @@ export function render(container, data, opts = {}) {
                 color: { type: "identity" },
                 x: { type: "utc", label: null },
                 y: {
-                    label: relative
-                        ? "Relative fitness to population average"
-                        : "Cumulative fitness flux",
+                    label: "Cumulative fitness flux",
                     labelAnchor: "center",
                     labelArrow: "none",
                 },
                 marks: [
                     Plot.frame({ anchor: "left", stroke: "#333" }),
                     Plot.frame({ anchor: "bottom", stroke: "#333" }),
-                    ...(relative
-                        ? [Plot.ruleY([0], { stroke: "#bbb", strokeDasharray: "3,3" })]
-                        : []),
                     Plot.areaY(points, {
                         x: "date",
                         y1: (d) => yOf(d) - halfHeight * d.empFreq,
@@ -372,8 +374,8 @@ export function render(container, data, opts = {}) {
                         fillOpacity: 0.85,
                         curve: "basis",
                     }),
-                    // Darker centerline tracing each blob's mid-point: flat in
-                    // flux mode, drifting in relative mode.
+                    // Darker centerline tracing each blob's mid-point: flat under
+                    // constant fitness, curving under time-varying fitness.
                     Plot.line(points, {
                         x: "date",
                         y: (d) => yOf(d),
@@ -382,53 +384,81 @@ export function render(container, data, opts = {}) {
                         strokeWidth: 1,
                         curve: "basis",
                     }),
-                    // Gray piecewise regression lines over the mean-fitness trajectory
-                    // (flux mode only). Their doubling labels are placed after render
-                    // by placeRegressionLabels, which needs the computed scales.
-                    ...(!relative
-                        ? segments.map((s) =>
-                              Plot.link([s.link], {
-                                  x1: "x1",
-                                  y1: "y1",
-                                  x2: "x2",
-                                  y2: "y2",
-                                  stroke: "#777",
-                                  strokeWidth: 1,
-                              }),
-                          )
-                        : []),
+                    // Gray piecewise regression lines over the mean-fitness trajectory.
+                    // Their doubling labels are placed after render by placeRegressionLabels,
+                    // which needs the computed scales.
+                    ...segments.map((s) =>
+                        Plot.link([s.link], {
+                            x1: "x1",
+                            y1: "y1",
+                            x2: "x2",
+                            y2: "y2",
+                            stroke: "#777",
+                            strokeWidth: 1,
+                        }),
+                    ),
                     Plot.tip(
                         points,
                         Plot.pointerX({
                             x: "date",
                             y: (d) => yOf(d),
                             title: (d) =>
-                                `${scale.name(d.variant)}\ndate ${d3.utcFormat("%Y-%m-%d")(d.date)}\n${relative ? "relative fitness" : "fitness"} ${yOf(d).toFixed(2)}\nfrequency ${(d.empFreq * 100).toFixed(1)}%`,
+                                `${scale.name(d.variant)}\ndate ${d3.utcFormat("%Y-%m-%d")(d.date)}\nfitness ${yOf(d).toFixed(2)}\nfrequency ${(d.empFreq * 100).toFixed(1)}%`,
                         }),
                     ),
                 ],
             });
-        if (!relative) placeRegressionLabels(plotEl, segments);
+        placeRegressionLabels(plotEl, segments);
         plotHolder.replaceChildren(plotEl);
     }
 
-    // Toggle modes with the blobs and centerlines gliding to their new y-positions
-    // instead of snapping: rebuild in the new mode (axis/labels/legend snap), then
-    // transition each area/line path's `d` from its old shape to the new one.
+    // Toggle models with the blobs, centerlines, and regression links gliding to
+    // their new y-positions instead of snapping.
     function animateToggle(duration = 500) {
         const oldArea = [...root.querySelectorAll('g[aria-label="area"] path')].map((p) => p.getAttribute("d"));
         const oldLine = [...root.querySelectorAll('g[aria-label="line"] path')].map((p) => p.getAttribute("d"));
+        const oldLinks = [...root.querySelectorAll('g[aria-label="link"] line')].map((l) => ({
+            x1: l.getAttribute("x1"),
+            y1: l.getAttribute("y1"),
+            x2: l.getAttribute("x2"),
+            y2: l.getAttribute("y2"),
+        }));
         draw(lastWidth || measureWidth());
         const areaPaths = [...root.querySelectorAll('g[aria-label="area"] path')];
         const linePaths = [...root.querySelectorAll('g[aria-label="line"] path')];
+        const linkLines = [...root.querySelectorAll('g[aria-label="link"] line')];
         const finalArea = areaPaths.map((p) => p.getAttribute("d"));
         const finalLine = linePaths.map((p) => p.getAttribute("d"));
+        const finalLinks = linkLines.map((l) => ({
+            x1: l.getAttribute("x1"),
+            y1: l.getAttribute("y1"),
+            x2: l.getAttribute("x2"),
+            y2: l.getAttribute("y2"),
+        }));
         areaPaths.forEach((p, j) => oldArea[j] != null && p.setAttribute("d", oldArea[j]));
         linePaths.forEach((p, j) => oldLine[j] != null && p.setAttribute("d", oldLine[j]));
+        if (oldLinks.length === linkLines.length) {
+            linkLines.forEach((l, j) => {
+                l.setAttribute("x1", oldLinks[j].x1);
+                l.setAttribute("y1", oldLinks[j].y1);
+                l.setAttribute("x2", oldLinks[j].x2);
+                l.setAttribute("y2", oldLinks[j].y2);
+            });
+        }
         if (areaPaths.length)
             d3.selectAll(areaPaths).data(finalArea).transition().duration(duration).attr("d", (d) => d);
         if (linePaths.length)
             d3.selectAll(linePaths).data(finalLine).transition().duration(duration).attr("d", (d) => d);
+        if (oldLinks.length === linkLines.length && linkLines.length) {
+            d3.selectAll(linkLines)
+                .data(finalLinks)
+                .transition()
+                .duration(duration)
+                .attr("x1", (d) => d.x1)
+                .attr("y1", (d) => d.y1)
+                .attr("x2", (d) => d.x2)
+                .attr("y2", (d) => d.y2);
+        }
     }
 
     draw(measureWidth());

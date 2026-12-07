@@ -15,7 +15,7 @@ numpy
 PyYAML
 zstandard          # lets pandas read the .tsv.zst metadata
 pango_aliasor      # Pango lineage aliasing / collapsing
-evofr              # multinomial logistic regression fitness model
+evofr>=0.3.0       # anchored constant and time-varying MLR fitness models
 
 # Data provisioning / alignment utilities
 #   scripts/alignment.py, flatten_auspice_json.py

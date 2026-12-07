@@ -14,10 +14,10 @@
 // on 2026-06-19.
 //
 // data = {
-//   seasonal: Array<{ timepoint, date (ISO string), variant, empirical (number|null), modeled (number|null) }>,
+//   seasonal: Array<{ timepoint, date (ISO string), variant, empirical (number|null), modeled (number|null), modeled_varying?: (number|null) }>,
 //   colors:   Array<{ variant, color, display_name, is_major, order }>
 // }
-// opts = { mode?: "inline"|"slide"|"dashboard", logit?: boolean, width? }
+// opts = { mode?: "inline"|"slide"|"dashboard", logit?: boolean, fitness?: "constant"|"varying", width? }
 //
 // Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
 // Returns { element, resize(width?), destroy() }.
@@ -67,7 +67,7 @@ function tickIntervalFor(dated) {
 // long fadeout (e.g. "other" across the pandemic) is not bridged across it.
 // Returns copies tagged with `seg` (variant + segment index) so Plot draws each
 // segment as its own path, coloured by variant. Both params are figure options.
-function modeledLineRows(rows, threshold, slackDays) {
+function modeledLineRows(rows, threshold, slackDays, field = "modeled", fallbackZero = false) {
     const slackMs = slackDays * 864e5;
     const validByVariant = new Map(); // variant -> sorted ms of empirical > threshold
     for (const d of rows) {
@@ -92,12 +92,13 @@ function modeledLineRows(rows, threshold, slackDays) {
     }
     const out = [];
     for (const d of rows) {
-        if (typeof d.modeled !== "number") continue;
+        const val = typeof d[field] === "number" ? d[field] : fallbackZero ? 0 : null;
+        if (val === null) continue;
         const merged = segmentsByVariant.get(d.variant);
         if (!merged) continue;
         const t = +d.date;
         const seg = merged.findIndex(([lo, hi]) => t >= lo && t <= hi);
-        if (seg !== -1) out.push({ ...d, seg: `${d.variant}#${seg}` });
+        if (seg !== -1) out.push({ ...d, modeledVal: val, seg: `${d.variant}#${seg}` });
     }
     return out;
 }
@@ -143,6 +144,8 @@ export function render(container, data, opts = {}) {
         ...d,
         date: d.date instanceof Date ? d.date : new Date(d.date),
     }));
+    const hasVarying = dated.some((d) => typeof d.modeled_varying === "number");
+    let fitnessModel = hasVarying && opts.fitness !== "constant" ? "varying" : "constant";
     const bySeason = d3.group(dated, (d) => d.timepoint);
     const seasons = [...bySeason.keys()].sort();
     const isContinuous = seasons.length === 1;
@@ -151,15 +154,20 @@ export function render(container, data, opts = {}) {
     // Precompute continuous modeled line segments once so folding across rows
     // never drops support near a row boundary.
     const continuousRows = isContinuous ? bySeason.get(seasons[0]) : null;
-    const continuousModeled = isContinuous
-        ? modeledLineRows(continuousRows, lineThreshold, lineSlackDays)
+    const continuousModeledByModel = isContinuous
+        ? {
+              constant: modeledLineRows(continuousRows, lineThreshold, lineSlackDays, "modeled", hasVarying),
+              varying: hasVarying
+                  ? modeledLineRows(continuousRows, lineThreshold, lineSlackDays, "modeled_varying", true)
+                  : null,
+          }
         : null;
 
     const root = document.createElement("div");
     container.appendChild(root);
 
-    // Controls row: variant legend (left) + Logit switch (right). Built once so
-    // toggling the y-axis only redraws the panels, not this row.
+    // Controls row: variant legend (left) + Constant/Varying toggle & Logit switch
+    // (right). Built once so toggling only redraws the panels, not this row.
     const header = document.createElement("div");
     Object.assign(header.style, {
         display: "flex",
@@ -175,12 +183,69 @@ export function render(container, data, opts = {}) {
         extra: hasOther ? ["other"] : [],
     });
     Object.assign(legend.style, { flex: "1 1 auto", minWidth: "0", margin: "0" });
-    header.append(legend, buildLogitSwitch());
+    const controls = document.createElement("div");
+    Object.assign(controls.style, {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "12px",
+        flex: "0 0 auto",
+    });
+    if (hasVarying) controls.appendChild(buildFitnessToggle());
+    controls.appendChild(buildLogitSwitch());
+    header.append(legend, controls);
     root.appendChild(header);
 
     const grid = document.createElement("div");
     Object.assign(grid.style, { display: "grid", gap: `6px ${COL_GAP}px`, marginTop: "8px" });
     root.appendChild(grid);
+
+    function buildFitnessToggle() {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("role", "group");
+        wrap.setAttribute("aria-label", "Fitness model");
+        Object.assign(wrap.style, {
+            display: "inline-flex",
+            border: "1px solid #ccc",
+            borderRadius: "5px",
+            overflow: "hidden",
+            fontSize: "13px",
+            flex: "0 0 auto",
+        });
+        const buttons = [];
+        [
+            ["varying", "Varying fitness"],
+            ["constant", "Constant fitness"],
+        ].forEach(([key, label], i) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            Object.assign(button.style, {
+                border: "none",
+                borderLeft: i ? "1px solid #ccc" : "none",
+                padding: "4px 11px",
+                font: "inherit",
+            });
+            button.addEventListener("click", () => {
+                if (fitnessModel === key) return;
+                fitnessModel = key;
+                sync();
+                animateToggle();
+            });
+            buttons.push([key, button]);
+            wrap.appendChild(button);
+        });
+        const sync = () => {
+            for (const [key, button] of buttons) {
+                const active = key === fitnessModel;
+                button.setAttribute("aria-pressed", String(active));
+                button.style.cursor = active ? "default" : "pointer";
+                button.style.background = active ? "#333" : "#fff";
+                button.style.color = active ? "#fff" : "#555";
+            }
+        };
+        sync();
+        return wrap;
+    }
 
     function buildLogitSwitch() {
         const wrap = document.createElement("span");
@@ -251,11 +316,13 @@ export function render(container, data, opts = {}) {
     function continuousPanelFor([lo, hi], width, height, stacked) {
         const t0 = +lo, t1 = +hi;
         const rows = continuousRows.filter((d) => +d.date >= t0 && +d.date <= t1);
-        const modeledRows = continuousModeled.filter((d) => +d.date >= t0 && +d.date <= t1);
+        const activeModeled = continuousModeledByModel[fitnessModel] ?? continuousModeledByModel.constant;
+        const modeledRows = activeModeled.filter((d) => +d.date >= t0 && +d.date <= t1);
         const empDots = rows.filter((d) => typeof d.empirical === "number" && d.empirical > 0);
+        const modelKind = fitnessModel === "varying" ? "MLR (varying)" : "MLR";
         const tipPoints = [];
         for (const d of modeledRows)
-            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeled, kind: "MLR" });
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeledVal, kind: modelKind });
         for (const d of empDots)
             tipPoints.push({ variant: d.variant, date: d.date, value: d.empirical, kind: "empirical" });
 
@@ -286,7 +353,7 @@ export function render(container, data, opts = {}) {
                 Plot.frame({ anchor: "bottom", stroke: "#333" }),
                 Plot.line(modeledRows, {
                     x: "date",
-                    y: (d) => yOf(d.modeled),
+                    y: (d) => yOf(d.modeledVal),
                     z: "seg",
                     stroke: (d) => scale.color(d.variant),
                     strokeWidth: stacked ? 1.3 : 1.5,
@@ -313,11 +380,13 @@ export function render(container, data, opts = {}) {
 
     function panelFor(season) {
         const rows = bySeason.get(season);
-        const modeledRows = modeledLineRows(rows, lineThreshold, lineSlackDays);
+        const field = fitnessModel === "varying" ? "modeled_varying" : "modeled";
+        const modeledRows = modeledLineRows(rows, lineThreshold, lineSlackDays, field, hasVarying);
         const empDots = rows.filter((d) => typeof d.empirical === "number");
+        const modelKind = fitnessModel === "varying" ? "MLR (varying)" : "MLR";
         const tipPoints = [];
         for (const d of modeledRows)
-            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeled, kind: "MLR" });
+            tipPoints.push({ variant: d.variant, date: d.date, value: d.modeledVal, kind: modelKind });
         for (const d of empDots)
             tipPoints.push({ variant: d.variant, date: d.date, value: d.empirical, kind: "empirical" });
         const yOf = (v) => (useLogit ? toLogit(clampFreq(v)) : v);
@@ -337,7 +406,7 @@ export function render(container, data, opts = {}) {
                 Plot.frame({ anchor: "bottom", stroke: "#333" }),
                 Plot.line(modeledRows, {
                     x: "date",
-                    y: (d) => yOf(d.modeled),
+                    y: (d) => yOf(d.modeledVal),
                     z: "seg",
                     stroke: (d) => scale.color(d.variant),
                     strokeWidth: 1.3,
@@ -399,12 +468,18 @@ export function render(container, data, opts = {}) {
         const newLines = [...newPanel.querySelectorAll('g[aria-label="line"] path')];
         const finalCy = newDots.map((c) => c.getAttribute("cy"));
         const finalD = newLines.map((p) => p.getAttribute("d"));
-        newDots.forEach((c, j) => oldDots[j] && c.setAttribute("cy", oldDots[j].getAttribute("cy")));
-        newLines.forEach((p, j) => oldLines[j] && p.setAttribute("d", oldLines[j].getAttribute("d")));
+        const canMorphDots = oldDots.length === newDots.length;
+        const canMorphLines =
+            oldLines.length === newLines.length &&
+            newLines.every((p, j) => p.getAttribute("stroke") === oldLines[j].getAttribute("stroke"));
+        if (canMorphDots)
+            newDots.forEach((c, j) => c.setAttribute("cy", oldDots[j].getAttribute("cy")));
+        if (canMorphLines)
+            newLines.forEach((p, j) => p.setAttribute("d", oldLines[j].getAttribute("d")));
         oldPanel.replaceWith(newPanel);
-        if (newDots.length)
+        if (canMorphDots && newDots.length)
             d3.selectAll(newDots).data(finalCy).transition().duration(duration).attr("cy", (d) => d);
-        if (newLines.length)
+        if (canMorphLines && newLines.length)
             d3.selectAll(newLines).data(finalD).transition().duration(duration).attr("d", (d) => d);
     }
 

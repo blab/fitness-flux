@@ -28,30 +28,40 @@ def parse_pool_scale(cf_m):
     return pool_scale
 
 class NUTS_from_MAP:
-    def __init__(self, num_warmup, num_samples, iters, lr, dense_mass=None):
+    def __init__(self, num_warmup, num_samples, iters, lr, dense_mass=None, max_tree_depth=None):
         self.num_warmup = num_warmup
         self.num_samples = num_samples
         self.iters = iters
         self.lr = lr
         self.dense_mass = dense_mass
+        self.max_tree_depth = max_tree_depth
 
     def fit(self, model, data, name=None):
         init_strat, _ = ef.init_to_MAP(model, data, iters=self.iters, lr=self.lr)
-        # Dense mass matrix scales O(V^2) in parameters: great for clades
-        # (V <= 100), infeasible for wide Pango-lineage fits (V ~ 450).
+        # Dense mass matrix scales O(V^2) in parameters: great for constant
+        # clade fits (V <= 100), infeasible for wide Pango-lineage fits or
+        # time-varying models with hundreds of active temporal modes.
         use_dense = (
             self.dense_mass
             if self.dense_mass is not None
-            else (len(data.var_names) <= 100)
+            else (len(data.var_names) <= 100 and not isinstance(model, ef.TimeVaryingMLR))
         )
-        print(f"NUTS mass matrix: {'dense' if use_dense else 'diagonal'} (V={len(data.var_names)})")
-        inference_method = ef.InferNUTS(
-            num_warmup=self.num_warmup,
-            num_samples=self.num_samples,
-            init_strategy=init_strat,
-            dense_mass=use_dense,
-            predict_obs=False,
-        )
+        nuts_kwargs = {
+            "num_warmup": self.num_warmup,
+            "num_samples": self.num_samples,
+            "init_strategy": init_strat,
+            "dense_mass": use_dense,
+            "predict_obs": False,
+        }
+        if self.max_tree_depth is not None:
+            nuts_kwargs["max_tree_depth"] = self.max_tree_depth
+        elif isinstance(model, ef.TimeVaryingMLR):
+            # Log-concave active-span GP posterior mixes identically at depth 7
+            # in ~1/7th the wall time of depth 10 (~2 min vs ~13 min per virus).
+            nuts_kwargs["max_tree_depth"] = 7
+        depth_info = f", max_tree_depth={nuts_kwargs.get('max_tree_depth', 10)}"
+        print(f"NUTS mass matrix: {'dense' if use_dense else 'diagonal'} (V={len(data.var_names)}{depth_info})")
+        inference_method = ef.InferNUTS(**nuts_kwargs)
         return inference_method.fit(model, data, name=name)
 
 
@@ -98,7 +108,16 @@ class MLRConfig:
 
         return raw_seq, locations
 
-    def load_model(self, override_hier=None, generation_time=4.8):
+    def load_model(
+        self,
+        override_hier=None,
+        generation_time=4.8,
+        time_varying=False,
+        knot_step=90,
+        length_scale=180.0,
+        sigma_delta=0.003,
+        tv_prior="matern32",
+    ):
         model_cf = self.config["model"]
 
         # Processing generation time
@@ -111,7 +130,21 @@ class MLRConfig:
         print("hierarchical:", hier)
 
         # Processing likelihoods
-        if hier:
+        if time_varying:
+            if hier:
+                raise ValueError("--time-varying is not supported with --hier")
+            print(
+                f"TimeVaryingMLR: prior={tv_prior}, knot_step={knot_step}d, "
+                f"length_scale={length_scale}d, sigma_delta={sigma_delta}/day"
+            )
+            model = ef.TimeVaryingMLR(
+                tau=tau,
+                knot_step=knot_step,
+                prior=tv_prior,
+                length_scale=length_scale,
+                fixed_sigma=sigma_delta,
+            )
+        elif hier:
             ps = parse_pool_scale(model_cf)
             print("Hierarchical pool scale:", ps)
             model = ef.HierMLR(tau=tau, pool_scale=ps)
@@ -475,9 +508,48 @@ def rescale_ga_per_variant(entries, tau_pre, tau_ref, variant_classification, al
         entry["value"] = float(np.around(math.exp(f_rel), decimals=4))
 
 
+def make_time_varying_r_tidy(data, samples, location):
+    """Export the time-varying daily growth rate ``r(t, v)`` as posterior median.
+
+    Only pairwise differences ``r_u(t) - r_v(t)`` (and relative rates
+    ``r_v(t) - sum_w x_w(t) r_w(t)``) are gauge-invariant; exporting the full
+    ``(T, V)`` posterior median lets downstream fitness-flux scripts compute
+    exact empirical-frequency-weighted relative fitness ``s_v(t)`` and
+    Mustonen-Lässig cumulative fitness flux ``Phi(t)`` on any frequency series.
+    """
+    variants = data.var_names
+    date_map = data.date_to_index
+    median_r = np.asarray(np.median(samples["r"], axis=0))  # (T, n_variants)
+
+    metadata = {
+        "dates": data.dates,
+        "variants": variants,
+        "sites": ["r"],
+        "location": [location],
+        "ps": ["median"],
+    }
+    entries = []
+    n_variants = median_r.shape[1]
+    for v, variant in enumerate(variants):
+        if v >= n_variants:
+            continue
+        for day, d in date_map.items():
+            value = median_r[d, v]
+            val = None if np.isnan(value) else float(np.around(value, decimals=5))
+            entries.append({
+                "location": location,
+                "site": "r",
+                "variant": variant,
+                "date": day.strftime("%Y-%m-%d"),
+                "ps": "median",
+                "value": val,
+            })
+    return {"metadata": metadata, "data": entries}
+
+
 def export_results(multi_posterior, ps, path, data_name, hier, raw_freq_window=7,
                    tau_pre=None, tau_ref=None, variant_classification=None, aliasor=None,
-                   pivot=None):
+                   pivot=None, time_varying_meta=None):
     # `freq` and `ga` samples are split per group for hierarchical export; `ga`
     # keeps full HDI, `freq` is exported median-only (see make_modeled_freq_tidy).
     EXPORT_SITES = ["freq", "ga"]
@@ -530,18 +602,25 @@ def export_results(multi_posterior, ps, path, data_name, hier, raw_freq_window=7
                 )
             )
         else:
-            # growth advantages (small, per-variant) keep full HDI ...
-            results.append(
-                ef.posterior.get_sites_variants_tidy(
-                    posterior.samples,
-                    posterior.data,
-                    ["ga"],
-                    [False],
-                    [False],
-                    ps,
-                    location,
+            if time_varying_meta is not None:
+                # Time-varying MLR: export posterior median daily growth rates r(t, v)
+                # and modeled frequencies freq(t, v).
+                results.append(
+                    make_time_varying_r_tidy(posterior.data, posterior.samples, location)
                 )
-            )
+            else:
+                # Constant MLR: growth advantages (small, per-variant) keep full HDI ...
+                results.append(
+                    ef.posterior.get_sites_variants_tidy(
+                        posterior.samples,
+                        posterior.data,
+                        ["ga"],
+                        [False],
+                        [False],
+                        ps,
+                        location,
+                    )
+                )
             # ... modeled frequency is exported as the posterior median only
             results.append(
                 make_modeled_freq_tidy(posterior.data, posterior.samples, location)
@@ -555,10 +634,12 @@ def export_results(multi_posterior, ps, path, data_name, hier, raw_freq_window=7
             )
 
     results = ef.posterior.combine_sites_tidy(results)
-    if tau_pre is not None:
+    if tau_pre is not None and time_varying_meta is None:
         rescale_ga_per_variant(
             results["data"], tau_pre, tau_ref, variant_classification, aliasor, pivot=pivot
         )
+    if time_varying_meta is not None:
+        results["metadata"]["time_varying"] = time_varying_meta
     results["metadata"]["updated"] = pd.to_datetime(date.today())
     ef.save_json(results, path=f"{path}/{data_name}_results.json")
 
@@ -623,6 +704,36 @@ if __name__ == "__main__":
         default=7,
         help="Moving-average window in days for the empirical weekly_raw_freq. Default 7.",
     )
+    parser.add_argument(
+        "--time-varying",
+        action="store_true",
+        default=False,
+        help="Fit anchored TimeVaryingMLR allowing smooth time-varying clade growth rates.",
+    )
+    parser.add_argument(
+        "--knot-step",
+        type=int,
+        default=90,
+        help="Spacing in days between active-span temporal knots (default 90).",
+    )
+    parser.add_argument(
+        "--length-scale",
+        type=float,
+        default=180.0,
+        help="GP correlation length scale in days for TimeVaryingMLR (default 180).",
+    )
+    parser.add_argument(
+        "--sigma-delta",
+        type=float,
+        default=0.003,
+        help="Marginal prior SD of daily growth-rate variation in TimeVaryingMLR (default 0.003/day).",
+    )
+    parser.add_argument(
+        "--time-varying-prior",
+        choices=["matern32", "rbf", "rw"],
+        default="matern32",
+        help="Temporal prior kernel for TimeVaryingMLR (default matern32).",
+    )
     args = parser.parse_args()
 
     # Load configuration, data, and create model
@@ -644,7 +755,15 @@ if __name__ == "__main__":
         generation_time = args.generation_time
     print("generation_time", generation_time)
 
-    mlr_model, hier = config.load_model(override_hier=override_hier, generation_time=generation_time)
+    mlr_model, hier = config.load_model(
+        override_hier=override_hier,
+        generation_time=generation_time,
+        time_varying=args.time_varying,
+        knot_step=args.knot_step,
+        length_scale=args.length_scale,
+        sigma_delta=args.sigma_delta,
+        tv_prior=args.time_varying_prior,
+    )
     print("Model created.")
 
     inference_method = config.load_optim()
@@ -706,6 +825,16 @@ if __name__ == "__main__":
         )
         data_name = args.data_name or config.config["data"]["name"]
 
+        time_varying_meta = (
+            {
+                "prior": args.time_varying_prior,
+                "knot_step_days": args.knot_step,
+                "length_scale_days": args.length_scale,
+                "sigma_delta_per_day": args.sigma_delta,
+            }
+            if args.time_varying
+            else None
+        )
         export_results(
             multi_posterior, ps, export_path, data_name, hier,
             raw_freq_window=args.raw_freq_window,
@@ -714,4 +843,5 @@ if __name__ == "__main__":
             variant_classification=args.variant_classification,
             aliasor=aliasor,
             pivot=pivot,
+            time_varying_meta=time_varying_meta,
         )

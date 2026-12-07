@@ -143,6 +143,52 @@ rule fitness_flux_wave:
 # series is the flux figure's basis).
 ANNUALIZE_ANALYSES = ["h3n2_clades", "sarscov2_clades"]
 
+# Clade datasets paired with an anchored time-varying clade-fitness model
+# (TimeVaryingMLR) so readers can toggle Constant | Varying across all four
+# interactive figures. Pango lineages stay constant-only.
+TIME_VARYING_ANALYSES = ["h3n2_clades", "sarscov2_clades"]
+
+TIME_VARYING_OUTPUTS = [
+    "varying_flux_timeseries.tsv",
+    "varying_flux_summary.json",
+    "varying_variant_fitness.tsv",
+    "varying_seasonal_frequencies.tsv",
+]
+
+
+rule fitness_flux_varying:
+    """Compute time-varying fitness flux (Mustonen & Lässig cumulative flux Phi(t)),
+    per-date clade positions y_v(t) = Phi(t) + s_v(t), Fisher variance-vs-flux check,
+    and continuous modeled frequencies from TimeVaryingMLR."""
+    input:
+        varying_mlr = "mlr-estimates/{analysis}/mlr_varying_results.json",
+        frequencies = "fitness-flux-analysis/results/{analysis}_frequencies.tsv",
+        scaffolded = "fitness-flux-analysis/results/{analysis}_scaffolded_fitness.tsv"
+    output:
+        timeseries = "fitness-flux-analysis/results/{analysis}_varying_flux_timeseries.tsv",
+        summary = "fitness-flux-analysis/results/{analysis}_varying_flux_summary.json",
+        variant_fitness = "fitness-flux-analysis/results/{analysis}_varying_variant_fitness.tsv",
+        seasonal = "fitness-flux-analysis/results/{analysis}_varying_seasonal_frequencies.tsv"
+    wildcard_constraints:
+        analysis = "|".join(TIME_VARYING_ANALYSES)
+    params:
+        generation_time = lambda wildcards: _generation_time_options(wildcards.analysis)
+    log:
+        "logs/fitness_flux/{analysis}_varying.txt"
+    shell:
+        """
+        python -u fitness-flux-analysis/scripts/varying_fitness_flux.py \
+            --dataset {wildcards.analysis} \
+            --varying-mlr {input.varying_mlr} \
+            --frequencies {input.frequencies} \
+            --scaffolded {input.scaffolded} \
+            {params.generation_time} \
+            --timeseries-output {output.timeseries} \
+            --summary-output {output.summary} \
+            --variant-fitness-output {output.variant_fitness} \
+            --seasonal-output {output.seasonal} 2>&1 | tee {log}
+        """
+
 
 rule fitness_flux_annualize:
     """Annualize a per-generation fitness flux/variance series (both × G², G = 365.25/τ)
@@ -260,18 +306,36 @@ rule fitness_flux_seasonal_frequencies:
         """
 
 
+def _viz_fitness_flux_inputs(wildcards):
+    inputs = {
+        "frequencies": f"fitness-flux-analysis/results/{wildcards.analysis}_frequencies.tsv",
+        "scaffolded": f"fitness-flux-analysis/results/{wildcards.analysis}_scaffolded_fitness.tsv",
+        "colors": f"fitness-flux-analysis/results/{wildcards.analysis}_colors.tsv",
+    }
+    if wildcards.analysis in TIME_VARYING_ANALYSES:
+        inputs["varying_fitness"] = (
+            f"fitness-flux-analysis/results/{wildcards.analysis}_varying_variant_fitness.tsv"
+        )
+    return inputs
+
+
 rule viz_fitness_flux_data:
     """Build the data.json (per dataset) for the time-vs-fitness AND
     frequency-vs-fitness components: the frequency/fitness join plus the embedded
-    variant color table. The two components consume identical data (one plots it
-    against time, the other against frequency), so build once and copy."""
+    variant color table (and optional time-varying log fitness for clade analyses).
+    The two components consume identical data (one plots it against time, the other
+    against frequency), so build once and copy."""
     input:
-        frequencies = "fitness-flux-analysis/results/{analysis}_frequencies.tsv",
-        scaffolded = "fitness-flux-analysis/results/{analysis}_scaffolded_fitness.tsv",
-        colors = "fitness-flux-analysis/results/{analysis}_colors.tsv"
+        unpack(_viz_fitness_flux_inputs)
     output:
         fitness = "viz/time-vs-fitness/data/{analysis}.json",
         freq_vs_fitness = "viz/frequency-vs-fitness/data/{analysis}.json"
+    params:
+        varying_flag = lambda w: (
+            f"--varying-fitness fitness-flux-analysis/results/{w.analysis}_varying_variant_fitness.tsv"
+            if w.analysis in TIME_VARYING_ANALYSES
+            else ""
+        )
     log:
         "logs/fitness_flux/{analysis}_viz_fitness_flux.txt"
     shell:
@@ -279,40 +343,81 @@ rule viz_fitness_flux_data:
         python -u fitness-flux-analysis/scripts/viz_fitness_flux_data.py \
             --frequencies {input.frequencies} \
             --scaffolded {input.scaffolded} \
+            {params.varying_flag} \
             --colors {input.colors} \
             --output {output.fitness} 2>&1 | tee {log}
         cp {output.fitness} {output.freq_vs_fitness}
         """
 
 
+def _viz_frequency_panels_inputs(wildcards):
+    inputs = {
+        "seasonal": f"fitness-flux-analysis/results/{wildcards.analysis}_seasonal_frequencies.tsv",
+        "colors": f"fitness-flux-analysis/results/{wildcards.analysis}_colors.tsv",
+    }
+    if wildcards.analysis in TIME_VARYING_ANALYSES:
+        inputs["varying_seasonal"] = (
+            f"fitness-flux-analysis/results/{wildcards.analysis}_varying_seasonal_frequencies.tsv"
+        )
+    return inputs
+
+
 rule viz_frequency_panels_data:
     """Build the time-vs-frequency component's data.json (per dataset): the
-    per-season empirical/modeled frequencies plus the embedded color table."""
+    per-season empirical/modeled frequencies (plus optional varying modeled
+    frequencies) and the embedded color table."""
     input:
-        seasonal = "fitness-flux-analysis/results/{analysis}_seasonal_frequencies.tsv",
-        colors = "fitness-flux-analysis/results/{analysis}_colors.tsv"
+        unpack(_viz_frequency_panels_inputs)
     output:
         "viz/time-vs-frequency/data/{analysis}.json"
+    params:
+        varying_flag = lambda w: (
+            f"--varying-seasonal fitness-flux-analysis/results/{w.analysis}_varying_seasonal_frequencies.tsv"
+            if w.analysis in TIME_VARYING_ANALYSES
+            else ""
+        )
     log:
         "logs/fitness_flux/{analysis}_viz_frequency_panels.txt"
     shell:
         """
         python -u fitness-flux-analysis/scripts/viz_frequency_panels_data.py \
             --seasonal {input.seasonal} \
+            {params.varying_flag} \
             --colors {input.colors} \
             --output {output} 2>&1 | tee {log}
         """
 
 
+def _viz_variance_flux_inputs(wildcards):
+    inputs = {
+        "timeseries": f"fitness-flux-analysis/results/{wildcards.analysis}_flux_timeseries.tsv",
+        "summary": f"fitness-flux-analysis/results/{wildcards.analysis}_flux_summary.json",
+    }
+    if wildcards.analysis in TIME_VARYING_ANALYSES:
+        inputs["varying_timeseries"] = (
+            f"fitness-flux-analysis/results/{wildcards.analysis}_varying_flux_timeseries.tsv"
+        )
+        inputs["varying_summary"] = (
+            f"fitness-flux-analysis/results/{wildcards.analysis}_varying_flux_summary.json"
+        )
+    return inputs
+
+
 rule viz_variance_flux_data:
     """Build the variance-vs-flux component's data.json (per dataset): the daily
     fitness-wave timeseries (variance + velocity) plus the variance-vs-velocity
-    regression, for the four-panel fitness-wave figure."""
+    regression (and optional varying series/fit), for the four-panel figure."""
     input:
-        timeseries = "fitness-flux-analysis/results/{analysis}_flux_timeseries.tsv",
-        summary = "fitness-flux-analysis/results/{analysis}_flux_summary.json"
+        unpack(_viz_variance_flux_inputs)
     output:
         "viz/variance-vs-flux/data/{analysis}.json"
+    params:
+        varying_flags = lambda w: (
+            f"--varying-timeseries fitness-flux-analysis/results/{w.analysis}_varying_flux_timeseries.tsv "
+            f"--varying-summary fitness-flux-analysis/results/{w.analysis}_varying_flux_summary.json"
+            if w.analysis in TIME_VARYING_ANALYSES
+            else ""
+        )
     log:
         "logs/fitness_flux/{analysis}_viz_variance_flux.txt"
     shell:
@@ -320,6 +425,7 @@ rule viz_variance_flux_data:
         python -u fitness-flux-analysis/scripts/viz_variance_flux_data.py \
             --timeseries {input.timeseries} \
             --summary {input.summary} \
+            {params.varying_flags} \
             --output {output} 2>&1 | tee {log}
         """
 
@@ -364,6 +470,11 @@ def fitness_flux_outputs_for(analyses):
     outs += expand(
         "fitness-flux-analysis/results/{analysis}_annualized_flux.json",
         analysis=[a for a in analyses if a in ANNUALIZE_ANALYSES],
+    )
+    outs += expand(
+        "fitness-flux-analysis/results/{analysis}_{output}",
+        analysis=[a for a in analyses if a in TIME_VARYING_ANALYSES],
+        output=TIME_VARYING_OUTPUTS,
     )
     outs += expand(
         "viz/{component}/data/{analysis}.json",

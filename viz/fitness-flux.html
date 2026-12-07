@@ -276,7 +276,7 @@
                 );
             }
 
-            function renderFlux(series, summary) {
+            function renderFlux(series, summary, varFluxData) {
                 const data = series.map((d) => ({ ...d, date: new Date(d.date) }));
                 const vv = summary.variance_vs_velocity || {};
                 const stats = [
@@ -316,14 +316,7 @@
                 varFluxFigure?.destroy();
                 varFluxFigure = renderVarianceFlux(
                     varFluxSlot,
-                    {
-                        points: series.map((d) => ({
-                            date: d.date,
-                            variance: d.variance,
-                            velocity: typeof d.velocity === "number" ? d.velocity : null,
-                        })),
-                        fit: summary.variance_vs_velocity || {},
-                    },
+                    varFluxData,
                     { mode: "dashboard" },
                 );
                 varFluxWidth = varFluxSlot.clientWidth;
@@ -341,10 +334,11 @@
                 status.textContent = "loading…";
                 ids.forEach(clear);
                 try {
-                    const [fluxData, panelsData, mutFit, flux, summary] =
+                    const [fluxData, panelsData, varFluxData, mutFit, flux, summary] =
                         await Promise.all([
                             fetchJSON(`./time-vs-fitness/data/${dataset}.json`),
                             fetchJSON(`./time-vs-frequency/data/${dataset}.json`),
+                            fetchJSON(`./variance-vs-flux/data/${dataset}.json`),
                             fetchTSV(`${RESULTS}/${dataset}_mutation_fitness.tsv`),
                             fetchTSV(`${RESULTS}/${dataset}_flux_timeseries.tsv`),
                             fetchJSON(`${RESULTS}/${dataset}_flux_summary.json`),
@@ -360,7 +354,7 @@
                     freqWidth = freqSlot.clientWidth;
                     freqVsFitWidth = freqVsFitSlot.clientWidth;
                     renderMutations(mutFit);
-                    renderFlux(flux, summary);
+                    renderFlux(flux, summary, varFluxData);
                     status.textContent = "";
                 } catch (err) {
                     status.textContent = `error: ${err.message}`;

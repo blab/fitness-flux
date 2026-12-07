@@ -37,19 +37,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeseries", required=True)
     parser.add_argument("--summary", required=True)
+    parser.add_argument("--varying-timeseries", default=None)
+    parser.add_argument("--varying-summary", default=None)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
     with open(args.summary) as handle:
         summary = json.load(handle)
 
-    viz_io.write_json(
-        args.output,
-        {
-            "points": build_points(args.timeseries),
-            "fit": summary.get("variance_vs_velocity", {}),
-        },
-    )
+    payload = {
+        "points": build_points(args.timeseries),
+        "fit": summary.get("variance_vs_velocity", {}),
+    }
+    if args.varying_timeseries and args.varying_summary:
+        with open(args.varying_summary) as handle:
+            varying_summary = json.load(handle)
+        payload["varying"] = {
+            "points": build_points(args.varying_timeseries),
+            "fit": varying_summary.get("variance_vs_velocity", {}),
+        }
+
+    viz_io.write_json(args.output, payload)
 
 
 if __name__ == "__main__":
