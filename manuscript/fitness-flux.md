@@ -252,6 +252,7 @@ We compare our simple, non-parameterized predictor of relative spike S1 substitu
 These are EvEscape [@thadani2023learning] and protein-language-model semanticity [@hie2021learning], the latter reimplemented with pretrained and fine-tuned ESM-2 embeddings [@lin2023evolutionary] (see Methods).
 ESM is fine-tuned to SARS-CoV-2 spike sequences from 2020 through 2022.
 Both perform similarly to a plain count of spike S1 substitutions in disambiguating the fitness of co-circulating SARS-CoV-2 lineages.
+Although estimating the benchmark fitness deltas via MLR requires extensive surveillance data, counting spike S1 substitutions itself uses no training data or fitted parameters, making it just as zero-shot as pretrained ESM-2 and pre-pandemic EvEscape.
 
 :::figure{#fig:delta-predictors component=lineage-deltas dataset=sarscov2_lineages predictors=s1,evescape,esm_650M_pretrained,esm_650M_fine_tuned}
 **Lineage-specific predictors versus lineage-specific fitness change.**
