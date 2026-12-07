@@ -171,6 +171,9 @@ This is a consequence of Fisher's fundamental theorem of natural selection
 $$\frac{d\bar{f}}{dt} = \mathrm{Var}(f),$$
 where "the rate of increase in fitness of any organism at any time is equal to its genetic variance in fitness at that time" [@fisher1930genetical].
 
+For the MLR-modeled trajectories themselves, $\phi(t) = \mathrm{Var}[f(t)]$ holds identically by construction.
+Evaluating both quantities using empirical clade frequencies $x_i(t)$ instead tests how closely observed clade turnover follows deterministic selection at the inferred growth rates, with departures from the 1:1 line reflecting stochastic seeding, sampling noise or fitness misspecification.
+
 We can investigate this relationship directly in SARS-CoV-2 ([@fig:sarscov2-variance-flux]), where we find that timepoints with larger variance in fitness $\mathrm{Var}[f(t)] = \sum_i x_i(t) \, (f_i(t) - \bar{f}(t))^2$ correlate well with timepoints with larger fitness flux $\phi(t) = \Delta \Phi(t) / \Delta t$.
 In fact we find that the relationship closely follows the 1:1 expectation from Fisher's theorem (slope = 1.10, Pearson $r$ = 0.96).
 Looking in detail at rate of fitness flux through time, we find a yearly average fitness flux of $20.5 \times 10^{-3}$ per-gen in 2021 followed by a reduction to $1.3-2.5 \times 10^{-3}$ per-gen across 2024–2026.
@@ -303,7 +306,7 @@ We fit the model with NUTS in NumPyro, alongside parallel constant-fitness fits 
 We use generation time $\tau$ of 5.0 days for pre-Omicron SARS-CoV-2 following [@ferretti2020quantifying; @ganyani2020estimating; @hart2022generation], 3.2 days for post-Omicron SARS-CoV-2 following [@park2023inferring; @chan2026estimating] and 3.2 days for seasonal influenza H3N2 following [@cowling2009estimation; @vink2014serial; @chan2025estimating].
 In the constant-fitness SARS-CoV-2 fits, per-day growth rates are converted piecewise around the 50%-Omicron crossover rate so that pre-Omicron differences scale by 5.0 days and Omicron differences scale by 3.2 days, independent of the pivot clade.
 In the time-varying clade fits, daily relative growth rates are scaled by the frequency-weighted mean generation time $\bar{\tau}(t)$ on each day, and cumulative fitness flux $\Phi(t)$ is integrated by the trapezoidal rule anchored to the founding clade (WT for SARS-CoV-2 and B for H3N2).
-Instantaneous fitness flux $\phi(t)$ is estimated by centered finite differences of $\Phi(t)$ over 14-day windows for SARS-CoV-2 and 60-day windows for H3N2.
+In both constant- and time-varying analyses, mean fitness, fitness variance $\mathrm{Var}[f(t)]$ and cumulative fitness flux $\Phi(t)$ are evaluated using empirical rolling clade frequencies (7-day for SARS-CoV-2 and 14-day for H3N2) rather than MLR-modeled frequencies, with instantaneous fitness flux $\phi(t)$ estimated by centered finite differences of $\Phi(t)$ over 14-day windows for SARS-CoV-2 and 60-day windows for H3N2.
 
 At first order, the fitness $f_i = \tau \, f_i^{\mathrm{day}}$ is the log ratio of reproduction numbers between variant $i$ and the pivot, $\mathrm{log}(R_i / R_{\mathrm{pivot}})$.
 Only the mean generation interval $\tau$ enters at this order.
