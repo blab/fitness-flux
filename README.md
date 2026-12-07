@@ -7,7 +7,7 @@ Trevor Bedford<sup>1,2</sup>
 
 ## Abstract
 
-The tempo of viral adaptation is usually read indirectly from the composition of mutations, through measures such as dN/dS. Here we measure it directly from the dynamics of variant frequencies, where we use multinomial logistic regression to estimate a fitness for each co-circulating variant. We aggregate these estimates to derive the rate of change of mean population fitness, referred to as fitness flux. Tracing SARS-CoV-2 from 2020 to 2026 and comparing against seasonal influenza A/H3N2, we find that SARS-CoV-2 adapted rapidly with a 6.7-fold increase in fitness from 2020 to 2023, before slowing to a 2.2-fold increase from 2023 to 2026. Influenza H3N2 sustains a slower, steadier pace roughly threefold below recent SARS-CoV-2. In both, the rate of fitness gain closely tracks the variance in fitness, matching the 1:1 expectation of Fisher's fundamental theorem. Phylogenetic contrasts between parent and child lineages localize most fitness gain to spike, and within spike to the receptor-binding domain, where a simple count of spike S1 substitutions predicts lineage fitness about as well as deep-learning escape and protein-language-model scores. Measuring fitness directly thus offers a transparent, frequency-based alternative to mutational proxies for tracking and anticipating viral adaptation.
+The tempo of viral adaptation is usually read indirectly from the composition of mutations, through measures such as dN/dS. Here we measure it directly from the dynamics of variant frequencies, where we use multinomial logistic regression to estimate a fitness for each co-circulating variant. We aggregate these estimates to derive the rate of change of mean population fitness, referred to as fitness flux. Tracing SARS-CoV-2 from its emergence, we find that it initially adapted rapidly, doubling in fitness every 5 months from Jan 2021 to Jun 2022, but slowing to every 2.2 years from Jul 2022 to Sep 2026. Seasonal influenza H3N2 sustained a slower, steadier pace doubling in fitness every 8.8 years. In both, the rate of fitness gain closely tracks the variance in fitness, matching the 1:1 expectation of Fisher's fundamental theorem. Phylogenetic contrasts between parent and child lineages localize most fitness gain to spike, and within spike to the receptor-binding domain, where a simple count of spike S1 substitutions predicts lineage fitness about as well as deep-learning escape and protein-language-model scores. Measuring fitness directly thus offers a transparent, frequency-based alternative to mutational proxies for tracking and anticipating viral adaptation.
 
 ## Installation
 
@@ -62,13 +62,14 @@ sequence-counts/sarscov2_lineages/variant_relationships.tsv
 
 ### MLR estimates
 
-Fit multinomial logistic regression (MLR) with the [evofr package](https://github.com/blab/evofr) in a single anchored multi-year window for each dataset (`sarscov2_clades` and `sarscov2_lineages` 2020–2025; `h3n2_clades` 2016–2025):
+Fit multinomial logistic regression (MLR) with the [evofr package](https://github.com/blab/evofr) (`evofr >= 0.3.0`) in a single anchored multi-year window for each dataset (`sarscov2_clades` and `sarscov2_lineages` 2020–2026; `h3n2_clades` 2016–2026), including anchored time-varying clade fits (`TimeVaryingMLR`) alongside constant-fitness fits:
 ```
 nextstrain build . all_mlr_estimates
 ```
 to produce the MLR output JSON files
 ```
 mlr-estimates/sarscov2_clades/mlr_results.json
+mlr-estimates/sarscov2_clades/mlr_varying_results.json
 ```
 
 ### Fitness-flux analysis
@@ -89,9 +90,10 @@ The `all_lineage_deltas` target counts amino-acid substitutions per Pango lineag
 ```
 nextstrain build . all_lineage_deltas
 ```
-producing the per-branch deltas and predictor correlations under `lineage-deltas-analysis/results/`
+producing the per-branch deltas, nested regression summaries, and predictor correlations under `lineage-deltas-analysis/results/`
 ```
 lineage-deltas-analysis/results/branch_deltas.tsv
+lineage-deltas-analysis/results/combined_predictor_models.tsv
 lineage-deltas-analysis/results/predictor_correlations.tsv
 ```
 

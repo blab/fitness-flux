@@ -65,7 +65,7 @@ Compounded over $t$ generations, the expectation from initial frequency $p$ foll
 $$x(t) = \frac{p \, (1+s)^t}{p \, (1+s)^t + (1-p)}.$$
 Generalizing this two-allele model to $n$ co-circulating variants, each with initial frequency $p_i$ and selective advantage $s_i$, variant $i$'s frequency is its relative abundance normalized by the sum across all variants,
 $$x_i(t) = \frac{p_i \, (1+s_i)^t}{\sum_j p_j \, (1+s_j)^t}.$$
-Moving from many discrete generations to continuous time, $(1+s_i)^t \approx \mathrm{exp}(t \, \mathrm{log}(1+s_i))$, so writing the growth rate $f_i = \mathrm{log}(1+s_i)$ gives the probability that a virus sampled at time $t$ is labeled as variant $i$
+Moving from discrete generations to continuous time, $(1+s_i)^t = \mathrm{exp}(t \, \mathrm{log}(1+s_i))$, so writing the growth rate $f_i = \mathrm{log}(1+s_i)$ gives the probability that a virus sampled at time $t$ is labeled as variant $i$
 $$\mathrm{Pr}(X = i) = x_i(t) = \frac{p_i \, \mathrm{exp}(f_i \, t)}{\sum_j p_j \, \mathrm{exp}(f_j \, t) }.$$
 
 This is the multinomial logistic regression (MLR) model, which has been widely used for modeling SARS-CoV-2 variant frequencies [@obermeyer2022analysis; @abousamra2024fitness].
@@ -180,10 +180,10 @@ where "the rate of increase in fitness of any organism at any time is equal to i
 For the MLR-modeled trajectories themselves, $\phi(t) = \mathrm{Var}[f(t)]$ holds identically by construction.
 Evaluating both quantities using empirical clade frequencies $x_i(t)$ instead tests how closely observed clade turnover follows deterministic selection at the inferred growth rates, with departures from the 1:1 line reflecting stochastic seeding, sampling noise or fitness misspecification.
 
-We can investigate this relationship directly in SARS-CoV-2 ([@fig:sarscov2-variance-flux]), where we find that timepoints with larger variance in fitness $\mathrm{Var}[f(t)] = \sum_i x_i(t) \, (f_i(t) - \bar{f}(t))^2$ correlate well with timepoints with larger fitness flux $\phi(t) = \Delta \Phi(t) / \Delta t$.
+We can investigate this relationship directly in SARS-CoV-2 ([@fig:sarscov2-variance-flux]), where we find that timepoints with larger variance in fitness $\mathrm{Var}[f(t)] = \sum_i x_i(t) \, (f_i(t) - \bar{f}(t))^2$ correlate well with timepoints with larger fitness flux $\phi(t) \approx \Delta \Phi(t) / \Delta t$.
 In fact we find that the relationship closely follows the 1:1 expectation from Fisher's theorem (slope = 1.10, Pearson $r$ = 0.96).
-Looking in detail at rate of fitness flux through time, we find a yearly average fitness flux of $20.5 \times 10^{-3}$ per-gen in 2021 followed by a reduction to $1.3-2.5 \times 10^{-3}$ per-gen across 2024–2026.
-This shows that the rate of adaptation of SARS-CoV-2 has been slowing as low hanging fruit of host adaptation is exhausted, leaving only red-queen antigenic evolution to drive adaptation.
+Looking in detail at rate of fitness flux through time, we find a yearly average fitness flux of $20.5 \times 10^{-3}$ per-gen in 2021 followed by a reduction to $1.3\text{–}2.5 \times 10^{-3}$ per-gen across 2024–2026.
+This shows that the rate of adaptation of SARS-CoV-2 has been slowing as low-hanging fruit of host adaptation is exhausted, leaving only Red Queen antigenic evolution to drive adaptation.
 
 :::figure{#fig:sarscov2-variance-flux component=variance-vs-flux dataset=sarscov2_clades scalemax=40}
 **Fitness variance and fitness flux in SARS-CoV-2.**
@@ -205,7 +205,7 @@ A toggle switches between time-varying and constant clade-fitness MLR.
 
 For both SARS-CoV-2 and influenza H3N2, the connection between fitness flux and fitness variance is clear.
 This suggests from first principles that interventions that decrease variance in fitness across the virus population would be expected to slow adaptation, while interventions that increase variance would be expected to speed adaptation.
-For example, vaccination that preferentially blocks emerging, higher-fitness variants would compress fitness differences across circulating strains and slow adaptation, whereas vaccination targeting older variants would widen the relative advantage of escaped variants and speed adaptation.  
+For example, vaccination that preferentially blocks emerging, higher-fitness variants would compress fitness differences across circulating strains and slow adaptation, whereas vaccination targeting older variants would widen the relative advantage of escaped variants and speed adaptation.
 
 ### Mutational fitness effects
 
@@ -223,7 +223,7 @@ Each bar is the fraction of branches in that bin; rare large founder jumps fall 
 :::
 
 We compare the change in fitness along each parent-to-child branch against the substitutions it acquired in different regions of the SARS-CoV-2 genome ([@fig:delta-genome]).
-Spike S1 substitutions and those in the receptor-binding domain (RBD) in particular, carry the strongest positive association with fitness gain, while ORF1ab and accessory gene substitutions show lower regression slopes and correlation coefficients.
+Spike S1 substitutions, and those in the receptor-binding domain (RBD) in particular, carry the strongest positive association with fitness gain, while ORF1ab and accessory gene substitutions show lower regression slopes and correlation coefficients.
 Splitting branches into early and late periods shows that the fitness value of a given substitution is largest early and decays over time.
 
 :::figure{#fig:delta-genome component=lineage-deltas dataset=sarscov2_lineages predictors=s1,rbd,orf1ab,accessory}
@@ -255,7 +255,7 @@ The All / Early / Late toggle refits (A) and (B) over all branches or the early 
 
 ### Predicting fitness effects
 
-The core idea of comparing change in mutation count to change in fitness expresses a similar logic to McDonald-Kreitman tests [@mcdonald1991adaptive] where the key comparison is relative success of lineages bearing different mutation patterns.
+The core idea of comparing change in mutation count to change in fitness expresses a similar logic to McDonald–Kreitman tests [@mcdonald1991adaptive] where the key comparison is relative success of lineages bearing different mutation patterns.
 This predictor-vs-growth-rate formulation [@kistler2022rapid] should be robust to many confounders that affect other measures of adaptation.
 
 We compare our simple, non-parameterized predictor of relative spike S1 substitution count against two recent deep-learning proposals for scoring evolutionarily successful substitutions ([@fig:delta-predictors]).
@@ -271,14 +271,14 @@ The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (
 :::
 
 To test whether these deep-learning scores add predictive signal beyond substitution counts, we also fit nested multiple regressions on the matched set of 221 branches with both EvEscape and ESM-2 scores.
-Adding EvEscape, pretrained ESM-2 semanticity or fine-tuned ESM-2 semanticity to the four-region substitution-count model (or to RBD and non-RBD S1 counts alone) yields minimal gain in explained variance ($\Delta R^2 \le 0.004$ over four-region $R^2 = 0.89$, $p \ge 0.23$), whereas adding spike S1 count to any single deep-learning score substantially improves fit ($\Delta R^2 = 0.18\text{–}0.67$, $p < 10^{-5}$).
+Adding EvEscape, pretrained ESM-2 semanticity or fine-tuned ESM-2 semanticity to the four-region substitution-count model (or to RBD and non-RBD S1 counts alone) yields minimal gain in explained variance ($\Delta R^2 \le 0.004$ over four-region $R^2 = 0.89$, robust $p \ge 0.23$), whereas adding spike S1 count to any single deep-learning score substantially improves fit ($\Delta R^2 = 0.18\text{–}0.67$, robust $p < 10^{-5}$).
 
 ## Conclusions
 
 Most measures of viral adaptation are indirect, diagnosing the presence of selection based on mutation patterns.
 Here we instead read adaptation directly off the dynamics of variant frequencies, aggregating per-variant growth rates into the population's fitness flux.
 This turns the tempo of adaptation into a single quantity that can be followed through time, placed on a common per-generation scale across pathogens and connected to first principles.
-On this scale SARS-CoV-2 adapts rapidly, doubling in fitness roughly every 5 months during initial variant emergence in 2021 and early 2022, but decelerating towards a baseline flux in 2024, while seasonal H3N2 sustains a slower, steadier flux.
+On this scale SARS-CoV-2 adapts rapidly, doubling in fitness roughly every 5 months during initial variant emergence in 2021 and early 2022, but decelerating towards a baseline flux since 2024, while seasonal H3N2 sustains a slower, steadier flux.
 Importantly, these numbers are invariant to the choice of reference, carry interpretable per-generation units and connect back to epidemiological impact [@figgins2026frequency].
 
 The generality of the approach rests on a single requirement: a way to bin genetic diversity into discrete, comparable variants.
@@ -372,6 +372,6 @@ Influenza analyses are based on GISAID data.
 We gratefully acknowledge all data contributors, i.e., the Authors and their Originating laboratories
 responsible for obtaining the specimens, and their Submitting laboratories for generating the
 genetic sequence and metadata and sharing via the GISAID Initiative, on which this research is
-based. 
+based.
 TB was funded as a Howard Hughes Medical Institute Investigator.
 This research was supported in part by grant NSF PHY-2309135, the Gordon and Betty Moore Foundation grant no. 2919.02, and the Chan Zuckerberg Initiative DAF grant to the Kavli Institute for Theoretical Physics (KITP).

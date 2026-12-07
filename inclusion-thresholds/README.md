@@ -1,5 +1,17 @@
 # Inclusion thresholds for MLR variant modeling
 
+## v2.0.0 update (single-window 2020–2026)
+
+When the workflow moved from per-season sliding windows to single multi-year anchored MLR fits (`defaults/config.yaml`) and extended through `2026-09-30`, declining 2026 sequencing volume exposed a failure mode in the earlier count-only Pango lineage cutoffs (`collapse_threshold: 500`, `min_core_count: 200`): together they dropped **28.1%** of 2026 sequences (`17.9%` from `min_core_count = 200` eliminating live clades and `10.1%` from `collapse_threshold = 500`), leaving 2026 severely under-represented in the temporal partial-slope analysis. Lowering a pure count floor without a frequency filter (e.g., `200–300` with `min_core_count = 0`) instead retained low-frequency basal relics such as `B.1.1.529` ($n = 304$, `0.02%` of 2022), degrading the four-region branch regression from $R^2 = 0.85$ to $R^2 \approx 0.45\text{–}0.50$.
+
+Production v2.0.0 therefore uses uniform single-window criteria across the full span:
+- **Clades (`sarscov2_clades`, `h3n2_clades`):** `clade_min_count: 50` with `drop_other: true` (dropping rare, recombinant and unassigned sequences rather than pooling them into a multi-year constant-fitness `other` bucket).
+- **Pango lineages (`sarscov2_lineages`):** retain a lineage only if it reaches at least **1% peak 28-day rolling frequency** (`collapse_min_freq: 0.01`, `collapse_freq_window: 28`) **and** at least **100 sequences** (`collapse_threshold: 100`, dropping `min_core_count`), while blocking parent roll-ups across temporal gaps exceeding **365 days** (`max_rollup_gap_days: 365`) so chronic-infection saltations do not collapse into extinct ancestors. In `lineage-deltas-analysis/scripts/ld_io.py`, parent-to-daughter contrasts spanning more than 2 years between emergence dates are also excluded (`MAX_BRANCH_SPAN_YEARS = 2.0`). This brings dropped 2026 sequences down from `28.1%` to **1.4%**, retains **406 lineages** across 3,582,234 sequences (**390** unique parent-to-child branches), balances branch counts across all six Jul–Jun annual bins (`50–79` branches/bin), and preserves the clean four-region regression ($R^2 = 0.85$).
+
+---
+
+## Original per-window threshold sweep (v1.x)
+
 How to set the per-window thresholds that decide which variants are modeled
 separately vs collapsed before MLR fitting. Two write-ups, with figures:
 
