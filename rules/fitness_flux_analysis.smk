@@ -38,10 +38,10 @@ FITNESS_FLUX_OUTPUTS = [
 #   cp fitness-flux-analysis/results/ncov_global_all-time_6k_2026-03-02_meta.json \
 #      fitness-flux-analysis/source-data/ncov_global_all-time_6k_2026-03-02_meta.json
 #   git add fitness-flux-analysis/source-data/ncov_global_all-time_6k_2026-03-02_meta.json && git commit
-NCOV_TREE_URL = "https://nextstrain.org/groups/blab/ncov/global/all-time/6k/2026-03-02"
-NCOV_TREE_JSON = "fitness-flux-analysis/results/ncov_global_all-time_6k_2026-03-02.json"
-NCOV_META_RESULTS = "fitness-flux-analysis/results/ncov_global_all-time_6k_2026-03-02_meta.json"
-NCOV_META_JSON = "fitness-flux-analysis/source-data/ncov_global_all-time_6k_2026-03-02_meta.json"
+NCOV_TREE_URL = "https://nextstrain.org/ncov/open/global/all-time"
+NCOV_TREE_JSON = "fitness-flux-analysis/results/ncov_open_global_all-time_2026-12-06.json"
+NCOV_META_RESULTS = "fitness-flux-analysis/results/ncov_open_global_all-time_2026-12-06_meta.json"
+NCOV_META_JSON = "fitness-flux-analysis/source-data/ncov_open_global_all-time_2026-12-06_meta.json"
 
 
 def _fitness_flux_season_inputs(wildcards):
