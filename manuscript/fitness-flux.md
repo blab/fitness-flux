@@ -126,7 +126,13 @@ This is equal to $\bar{f}(t) - \bar{f}(t_0)$ under constant fitness.
 We anchor the founding clade at zero and label each variant $i$ with its own cumulative fitness flux as $\Phi_i(t) = \Phi(t) + (f_i(t) - \bar{f}(t))$, shifting it above or below the cumulative population flux by its fitness relative to the current population mean.
 By construction, the frequency-weighted average across clades equals $\Phi(t)$ at every timepoint, and under constant fitness each clade flattens to a fixed horizontal level.
 
-We find that SARS-CoV-2 initially accumulated fitness flux rapidly with mean fitness doubling every 5 months between Jan 2021 and Jun 2022, but then slowing to doubling every 2.2 years from Jul 2022 to Sep 2026 ([@fig:time-vs-fitness-sarscov2]).
+Crucially, cumulative fitness flux $\Phi(t)$ does not measure an absolute increase in effective reproduction number $R_e$ over time.
+On a shifting immune landscape, absolute viral fitness stays near $R_e \approx 1$ on average because accumulating population immunity continually erodes the transmission potential of existing strains.
+Integrating $\phi(t)$ isolates only the evolutionary component of fitness change, summing the local competitive advantages through which successive variants outcompete their contemporaries to maintain circulation against that moving immune baseline.
+The virus population continually climbs a fitness seascape that sinks beneath it.
+Fitness flux measures the rate of climb, even when no net altitude is gained.
+
+We find that SARS-CoV-2 initially accumulated fitness flux rapidly, doubling every 5 months between Jan 2021 and Jun 2022, before slowing to doubling every 2.2 years from Jul 2022 to Sep 2026 ([@fig:time-vs-fitness-sarscov2]).
 After initial spread of D614G [@korber2020tracking] in 2020, we observe a lull, followed by rapid growth in fitness in 2021 and 2022 with initial VOCs, Omicron and initial Omicron sub-lineages [@roemer2023sars], and then a slower, more steady pace since 2024.
 There is a mix of large jumps in fitness (familiar examples like Delta and BA.1, but also more recently with JN.1) and smaller, more gradual step change.
 Most clades remain roughly flat in fitness across their circulation, with the largest upward slopes occurring in long-lived paraphyletic clades (such as 20C, 21J and 24A) that accumulate undesignated sublineages.
@@ -134,7 +140,7 @@ Most clades remain roughly flat in fitness across their circulation, with the la
 :::figure{#fig:time-vs-fitness-sarscov2 component=time-vs-fitness dataset=sarscov2_clades regressions=2021.0-2022.5,2022.5-2026.75:below}
 **Cumulative SARS-CoV-2 fitness flux.**
 Empirical frequencies of SARS-CoV-2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
-Gray lines are least-squares fits to the mean fitness over each labeled period, annotated with the implied doubling time.
+Gray lines are least-squares fits to the cumulative fitness flux over each labeled period, annotated with the implied doubling time.
 All data is taken from the USA.
 A toggle switches between time-varying and constant clade-fitness MLR.
 :::
@@ -147,7 +153,7 @@ Greater coexistence of multiple co-circulating clades is also apparent relative 
 :::figure{#fig:time-vs-fitness-h3n2 component=time-vs-fitness dataset=h3n2_clades regressions=2016.0-2026.75}
 **Cumulative H3N2 fitness flux.**
 Empirical frequencies of H3N2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
-Gray lines are least-squares fits to the mean fitness over each labeled period, annotated with the implied doubling time.
+Gray lines are least-squares fits to the cumulative fitness flux over each labeled period, annotated with the implied doubling time.
 All data is taken from the USA.
 A toggle switches between time-varying and constant clade-fitness MLR.
 :::
