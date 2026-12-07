@@ -329,6 +329,7 @@ To keep chronic-infection saltations from rolling into extinct ancestors, roll-u
 Remaining unassigned or blocked sequences are dropped, and the same active-circulation collection-date filter is applied post-collapse.
 This leaves 406 lineages across 3,582,234 sequences for SARS-CoV-2, fit with a diagonal mass matrix in NUTS.
 Rationale for specific collapse cutoffs is available at [github.com/blab/fitness-flux/tree/main/inclusion-thresholds](https://github.com/blab/fitness-flux/tree/main/inclusion-thresholds).
+This Pango lineage analysis gives similar fitness flux estimates to the clade-level analysis, with a 5.0-month early doubling time and a 1.6-year late doubling time.
 
 ### Lineage mutation counts and branch contrasts
 
