@@ -205,6 +205,7 @@ A toggle switches between time-varying and constant clade-fitness MLR.
 
 For both SARS-CoV-2 and influenza H3N2, the connection between fitness flux and fitness variance is clear.
 This suggests from first principles that interventions that decrease variance in fitness across the virus population would be expected to slow adaptation, while interventions that increase variance would be expected to speed adaptation.
+For example, vaccination that preferentially blocks emerging, higher-fitness variants would compress fitness differences across circulating strains and slow adaptation, whereas vaccination targeting older variants would widen the relative advantage of escaped variants and speed adaptation.  
 
 ### Mutational fitness effects
 
