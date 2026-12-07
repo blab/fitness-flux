@@ -1,9 +1,3 @@
-# The SARS-CoV-2 and H3N2 2025-26 datasets have enough sequence data
-# to give good estimates, but clade designation has recently and there is
-# effectively just a single circulating clade in 2026 for each. This gives
-# an artificial small fitness flux. I'm waiting to include these for clades
-# to be designated.
-
 datasets:
   - sarscov2_clades
   - h3n2_clades
@@ -44,8 +38,8 @@ generation_time:
 mutation_counts:
   nextclade_url: "https://nextstrain.org/nextclade/nextstrain/sars-cov-2/wuhan-hu-1/orfs"
 
-# Single-window analyses spanning the full study period (2020-2025 for
-# SARS-CoV-2 clades and Pango lineages; 2016-2025 for H3N2). Anchored logits in
+# Single-window analyses spanning the full study period (Jan 2020–Sep 2026 for
+# SARS-CoV-2 clades and Pango lineages; Jan 2016–Sep 2026 for H3N2). Anchored logits in
 # evofr eliminate multi-year intercept underflow, removing the need for sliding
 # windows and scaffolding. Outlier collection dates outside each variant's
 # active circulation envelope are filtered before MLR (post-collapse for Pango
@@ -60,8 +54,15 @@ sarscov2_clades:
     --clade-column clade_nextstrain
     --filter-columns QC_overall_status country
     --filter-query "QC_overall_status != 'bad' & country == 'USA'"
+  # Temporary Pango-to-clade overrides for newly designated Nextstrain clades
+  # (nextstrain/ncov#1235 -> 26G, nextstrain/ncov#1236 -> 26H) until upstream
+  # Nextclade and open GenBank metadata propagate them. Idempotent once
+  # upstream clade_nextstrain matches; remove this block when no longer needed.
+  clade_pango_overrides:
+    "26G": ["SW.2.1"]
+    "26H": ["ST.1"]
   min_date: "2020-01-01"
-  max_date: "2025-12-31"
+  max_date: "2026-09-30"
   outlier_window_days: 14
   outlier_min_window_count: 10
   outlier_min_freq: 0.01
@@ -78,7 +79,7 @@ h3n2_clades:
     --filter-query "country == 'USA'"
     --location-column country
   min_date: "2016-01-01"
-  max_date: "2025-12-31"
+  max_date: "2026-09-30"
   # Curated GISAID H3N2 has no misdated/reference-contamination outliers, and
   # active-span trimming would sever genuine persistent B.1.2.1.1/D detections
   # that bridge the 2020-2021 COVID-19 influenza trough.
@@ -95,9 +96,11 @@ sarscov2_lineages:
     --filter-columns QC_overall_status country
     --filter-query "QC_overall_status != 'bad' & country == 'USA'"
   min_date: "2020-01-01"
-  max_date: "2025-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
+  max_date: "2026-09-30"
+  collapse_threshold: 100
+  collapse_min_freq: 0.01
+  collapse_freq_window: 28
+  max_rollup_gap_days: 365
   outlier_window_days: 14
   outlier_min_window_count: 10
   outlier_min_freq: 0.01

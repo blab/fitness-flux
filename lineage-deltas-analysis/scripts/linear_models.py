@@ -66,7 +66,7 @@ def parse_args():
         "--min-neff",
         type=float,
         default=10.0,
-        help="minimum effective sample size to emit a kernel-weighted time point (default: 10)",
+        help="minimum effective sample size (and annual-bin branch count) to emit a time point (default: 10)",
     )
     return parser.parse_args()
 
@@ -185,7 +185,7 @@ def fit_kernel_partial_slopes(rows, sigma=0.35, min_neff=10.0):
     k = x.shape[1]
 
     lo = max(float(np.min(t_vals)), 2020.42)
-    hi = min(float(np.max(t_vals)), 2025.67)
+    hi = float(np.max(t_vals))
     out = []
     for iso, t0 in _monthly_grid(lo, hi):
         w = np.exp(-0.5 * ((t_vals - t0) / sigma) ** 2)
@@ -224,25 +224,34 @@ def fit_kernel_partial_slopes(rows, sigma=0.35, min_neff=10.0):
     return out
 
 
-def fit_yearly_partial_slopes(rows, late_from_date="2022-07-01"):
+def fit_yearly_partial_slopes(rows, late_from_date="2022-07-01", min_n=10):
     """Unsmoothed non-overlapping annual (Jul-Jun) 4-region OLS estimates with
     95% Student-t CIs, aligned cleanly to the mid-2022 Early/Late cutoff.
 
     The initial bin spans Jan 2020-Jun 2021 (Jan-Jun 2020 alone has no RBD
-    substitutions) and the final bin spans Jul 2024-Dec 2025 (final emergence
-    date Aug 2025). Each bin is plotted at its Jan 1 midpoint (which matches
-    the mean emergence date within ~1 month) so Early (2020-21, 2021-22) and
-    Late (2022-23, 2023-24, 2024-25) bins sit strictly on their side of the
-    2022-07-01 split.
+    substitutions) and subsequent bins span Jul-Jun annual windows; bins with
+    fewer than ``min_n`` branches are omitted so low-dof tail bins do not
+    produce uninformative wide confidence intervals. Each bin is plotted at its
+    Jan 1 midpoint so Early (2020-21, 2021-22) and Late (2022-23 onward) bins
+    sit strictly on their side of the 2022-07-01 split.
     """
     dated = [r for r in collapse_to_pairs(rows) if r.get("origin_date")]
+    max_date = max((r["origin_date"] for r in dated), default="2025-12-31")
     bins = [
         ("Jan 2020–Jun 2021", "2020-01-01", "2021-07-01", "2021-01-01"),
         ("Jul 2021–Jun 2022", "2021-07-01", "2022-07-01", "2022-01-01"),
         ("Jul 2022–Jun 2023", "2022-07-01", "2023-07-01", "2023-01-01"),
         ("Jul 2023–Jun 2024", "2023-07-01", "2024-07-01", "2024-01-01"),
-        ("Jul 2024–Dec 2025", "2024-07-01", "2026-01-01", "2025-01-01"),
     ]
+    if max_date >= "2026-01-01":
+        bins.extend(
+            [
+                ("Jul 2024–Jun 2025", "2024-07-01", "2025-07-01", "2025-01-01"),
+                ("Jul 2025–Sep 2026", "2025-07-01", "2027-01-01", "2026-01-01"),
+            ]
+        )
+    else:
+        bins.append(("Jul 2024–Dec 2025", "2024-07-01", "2026-01-01", "2025-01-01"))
     out = []
     k = len(PREDICTOR_COLUMNS) + 1
     for label, lo, hi, mid_iso in bins:
@@ -252,7 +261,7 @@ def fit_yearly_partial_slopes(rows, late_from_date="2022-07-01"):
             continue
         n = fit["n"]
         dof = n - k
-        if dof <= 0:
+        if n < min_n or dof <= 0:
             continue
         t_crit = float(stats.t.ppf(0.975, dof))
         dy = ld_io.decimal_year(mid_iso)
@@ -337,7 +346,9 @@ def main():
         kernel_rows = fit_kernel_partial_slopes(
             rows, sigma=args.kernel_sigma, min_neff=args.min_neff
         )
-        yearly_rows = fit_yearly_partial_slopes(rows, late_from_date=args.late_from_date)
+        yearly_rows = fit_yearly_partial_slopes(
+            rows, late_from_date=args.late_from_date, min_n=args.min_neff
+        )
         all_slope_rows = kernel_rows + yearly_rows
         with open(args.slope_output, "w", newline="") as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")

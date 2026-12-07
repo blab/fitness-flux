@@ -74,11 +74,12 @@ let fxCounter = 0;
 // there. Lines/areas are matched per series: a mark is "the hovered variant's"
 // when its stroke/fill equals that variant's color (or, for the time-vs-fitness
 // centerline, its darker color in `darker`); major-variant colors are unique, so
-// this is order-independent. The empirical dots, however, number in the tens of
-// thousands — per-circle opacity (let alone a transition over them) is hopeless —
-// so the whole dot LAYER is dimmed at the group level (a handful of <g>s) and
-// without a transition, receding the cloud in one composite so the hovered
-// variant's modeled line stands out.
+// this is order-independent. For empirical dots (tens of thousands of circles),
+// callers that group circles by color into `<g data-dot-color="...">` children of
+// `<g aria-label="dot" data-dot-grouped="true">` (such as time-vs-frequency) get
+// per-variant dot highlighting at the group level (dimming non-hovered dot groups
+// and boosting the hovered group's fill-opacity) without touching individual
+// circles; ungrouped dot layers fall back to dimming wholesale.
 //
 // `root` is the component's stable root element (it contains both the legend and
 // the plot SVG[s], even across redraws that rebuild its children). Call once per
@@ -102,8 +103,10 @@ export function linkLegendHighlight(root, scale, { darker } = {}) {
     // Dim everything whose color/variant is NOT the hovered one; matched marks
     // keep their default opacity. The hovered variant's line keeps stroke=color
     // (modeled/trajectory line) and stroke=darker (time-vs-fitness centerline).
-    // The dot layer (`g[aria-label="dot"]`) is dimmed wholesale at the group level
-    // — cheap regardless of how many thousands of circles it holds.
+    // When empirical dots are grouped by color (`data-dot-grouped`), non-hovered
+    // dot groups dim to DIM while the hovered variant's dot group is boosted so
+    // both its modeled line and empirical points stand out; ungrouped dot layers
+    // dim wholesale at the group level.
     function dimRule(v) {
         const c = scale.color(v);
         const dc = darker?.get(v);
@@ -111,8 +114,10 @@ export function linkLegendHighlight(root, scale, { darker } = {}) {
         return (
             `${scope} g[aria-label="area"] path:not([fill="${c}"]),` +
             `${scope} g[aria-label="line"] path${lineNot},` +
-            `${scope} g[aria-label="dot"],` +
-            `${scope} [data-variant]:not([data-variant="${v}"]){opacity:${DIM}}`
+            `${scope} g[aria-label="dot"]:not([data-dot-grouped]),` +
+            `${scope} g[aria-label="dot"][data-dot-grouped] > g:not([data-dot-color="${c}"]),` +
+            `${scope} [data-variant]:not([data-variant="${v}"]){opacity:${DIM}}` +
+            `${scope} g[aria-label="dot"][data-dot-grouped] > g[data-dot-color="${c}"]{fill-opacity:0.85}`
         );
     }
 

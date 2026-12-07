@@ -15,6 +15,7 @@ from glob import glob
 from pathlib import Path
 
 DATASET = "sarscov2_lineages"
+MAX_BRANCH_SPAN_YEARS = 2.0
 
 
 def log(message):
@@ -146,22 +147,41 @@ def variant_origin_dates(seqcounts_dir, dataset=DATASET, quantile=0.05):
     return origins
 
 
-def branches(mlr_dir, seqcounts_dir, dataset=DATASET):
+def branches(
+    mlr_dir,
+    seqcounts_dir,
+    dataset=DATASET,
+    max_branch_span_years=MAX_BRANCH_SPAN_YEARS,
+):
     """Yield every parent->child edge that has log fitness on both endpoints.
 
     In single-window mode, each unique parent->child branch carries the
     daughter lineage's emergence date (``origin_date``, ``origin_year``) and
-    calendar-year label (``timepoint``). In multi-window mode, each row carries
-    its season window label.
+    calendar-year label (``timepoint``). Contrasts whose daughter emerged more
+    than ``max_branch_span_years`` (default 2.0 yr) after its retained parent
+    (e.g. a multi-year saltation like B.1.1 -> BA.3.2.2 spanning 5.8 yr) are
+    excluded so cross-era jumps do not distort local temporal slopes or create
+    asymmetric high-leverage points across predictor comparisons. In
+    multi-window mode, each row carries its season window label.
     """
     rows = []
     if is_single_window(mlr_dir, dataset):
         fitness = variant_log_fitness(mlr_dir, "", dataset)
         parents = variant_parents(seqcounts_dir, "", dataset)
         origins = variant_origin_dates(seqcounts_dir, dataset)
+        skipped = []
         for child, parent in sorted(parents.items()):
             if child in fitness and parent in fitness:
                 origin_date, origin_year = origins.get(child, ("", None))
+                _, parent_year = origins.get(parent, ("", None))
+                if (
+                    max_branch_span_years is not None
+                    and origin_year is not None
+                    and parent_year is not None
+                    and (origin_year - parent_year) > max_branch_span_years
+                ):
+                    skipped.append((parent, child, origin_year - parent_year))
+                    continue
                 rows.append(
                     {
                         "timepoint": origin_date[:4] if origin_date else "all",
@@ -172,6 +192,14 @@ def branches(mlr_dir, seqcounts_dir, dataset=DATASET):
                         "delta_log_fitness": fitness[child] - fitness[parent],
                     }
                 )
+        if skipped:
+            summary = ", ".join(
+                f"{p}->{c} ({span:.2f} yr)" for p, c, span in skipped
+            )
+            log(
+                f"Skipped {len(skipped)} parent->child branch(es) exceeding "
+                f"{max_branch_span_years:g} yr emergence span: {summary}"
+            )
         return rows
 
     for timepoint in seasonal_timepoints(mlr_dir, dataset):

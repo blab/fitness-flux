@@ -124,6 +124,30 @@ function continuousBands(dated, nRows) {
     return bands;
 }
 
+// Partition the flat <circle> list inside g[aria-label="dot"] into one child
+// <g data-dot-color="..."> per distinct fill color (~35-90 groups instead of
+// 15,000+ individual circles) so linkLegendHighlight can highlight the hovered
+// variant's empirical points and dim the rest at the group level in O(1).
+function groupDotsByColor(svg) {
+    const dotLayer = svg.querySelector('g[aria-label="dot"]');
+    if (!dotLayer) return svg;
+    const layerFill = dotLayer.getAttribute("fill") ?? "";
+    const groups = new Map();
+    for (const c of [...dotLayer.children]) {
+        const fill = c.getAttribute("fill") ?? layerFill;
+        let g = groups.get(fill);
+        if (!g) {
+            g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g.setAttribute("data-dot-color", fill);
+            groups.set(fill, g);
+        }
+        g.appendChild(c);
+    }
+    dotLayer.setAttribute("data-dot-grouped", "true");
+    dotLayer.append(...groups.values());
+    return svg;
+}
+
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const panelFont = mode === "slide" ? "14px" : "12px";
@@ -431,13 +455,15 @@ export function render(container, data, opts = {}) {
     }
 
     function buildPanels(totalWidth) {
-        if (isContinuous) {
-            const stacked = totalWidth < FOLD_WIDTH;
-            const bands = continuousBands(continuousRows, stacked ? 2 : 1);
-            const h = stacked ? stackedH : wideH;
-            return bands.map((band) => continuousPanelFor(band, totalWidth, h, stacked));
-        }
-        return seasons.map(panelFor);
+        const panels = isContinuous
+            ? (() => {
+                  const stacked = totalWidth < FOLD_WIDTH;
+                  const bands = continuousBands(continuousRows, stacked ? 2 : 1);
+                  const h = stacked ? stackedH : wideH;
+                  return bands.map((band) => continuousPanelFor(band, totalWidth, h, stacked));
+              })()
+            : seasons.map(panelFor);
+        return panels.map(groupDotsByColor);
     }
 
     function draw(totalWidth) {

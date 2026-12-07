@@ -72,7 +72,16 @@ SARSCOV2_LABELS = {
     "21K": "Omicron BA.1", "21L": "BA.2", "22B": "BA.5", "22E": "BQ.1",
     "23A": "XBB.1.5", "23F": "EG.5.1", "24A": "JN.1", "24E": "KP.3.1.1",
     "24F": "XEC", "25A": "LP.8.1", "25B": "NB.1.8.1", "25C": "XFG",
-    "25I": "BA.2.3"
+    "25H": "XFJ", "25I": "BA.3.2", "26A": "XFG.1.1", "26B": "XFG.3.4.1",
+    "26C": "PQ.16.1.1", "26D": "RF.5", "26E": "RK.1", "26F": "PJ.2.1",
+    "26G": "SW.2.1", "26H": "ST.1",
+}
+
+# Temporary fallback colors for newly designated clades not yet in the bundled
+# Nextstrain ncov meta.json (ignored once ncov_meta.json includes them).
+SARSCOV2_FALLBACK_COLORS = {
+    "26G": "#C71E22",
+    "26H": "#A61728",
 }
 
 # Variants excluded from the legend even if they rank in the top frequencies.
@@ -159,6 +168,8 @@ def main():
                 color[v] = grays[v]
             elif v in clade:
                 color[v] = clade[v]
+            elif v in SARSCOV2_FALLBACK_COLORS:
+                color[v] = SARSCOV2_FALLBACK_COLORS[v]
             else:
                 color[v] = "#808080"
     else:

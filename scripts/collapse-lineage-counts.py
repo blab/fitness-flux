@@ -64,6 +64,8 @@
 # substantially to use pango_aliasor instead to get parent lineages.
 
 import argparse
+from collections import defaultdict
+import numpy as np
 import pandas as pd
 from pango_aliasor.aliasor import Aliasor
 
@@ -76,11 +78,106 @@ def get_low_count_lineages(seq_counts: pd.DataFrame, collapse_threshold: int) ->
 def lineage_depth(lineage: str, aliasor: Aliasor) -> int:
     return len(aliasor.uncompress(lineage).split("."))
 
-def collapse_lineages(seq_counts, collapse_threshold, aliasor: Aliasor):
+def _weighted_quantile(day_counts: dict, q: float) -> int:
+    items = sorted(day_counts.items())
+    total = sum(c for _, c in items)
+    target = q * total
+    acc = 0
+    for day, count in items:
+        acc += count
+        if acc >= target:
+            return day
+    return items[-1][0]
+
+def _peak_rolling_freq(
+    day_counts: dict,
+    daily_tot: np.ndarray,
+    day_offset: int,
+    window: int = 28,
+    min_window_total: int = 50,
+) -> float:
+    """Peak rolling-window frequency of a lineage across its observed days."""
+    if not day_counts:
+        return 0.0
+    n_days = len(daily_tot)
+    half = window // 2
+    lo = max(0, min(day_counts) - day_offset - half)
+    hi = min(n_days - 1, max(day_counts) - day_offset + half)
+    span = hi - lo + 1
+    arr = np.zeros(span, dtype=np.float64)
+    for d, c in day_counts.items():
+        idx = d - day_offset
+        if lo <= idx <= hi:
+            arr[idx - lo] = c
+    cs_v = np.concatenate(([0.0], np.cumsum(arr)))
+    cs_t = np.concatenate(([0.0], np.cumsum(daily_tot[lo:hi + 1])))
+    w = min(window, span)
+    win_v = cs_v[w:] - cs_v[:-w]
+    win_t = cs_t[w:] - cs_t[:-w]
+    valid = win_t >= min_window_total
+    if not np.any(valid):
+        tot_t = float(daily_tot[lo:hi + 1].sum())
+        return sum(day_counts.values()) / tot_t if tot_t > 0 else 0.0
+    return float(np.max(win_v[valid] / win_t[valid]))
+
+
+def collapse_lineages(
+    seq_counts,
+    collapse_threshold,
+    aliasor: Aliasor,
+    collapse_min_freq=None,
+    collapse_freq_window=28,
+    min_freq_window_total=50,
+    max_rollup_gap_days=None,
+    min_gap_check_count=5,
+):
     print("Starting variants:", len(seq_counts.groupby("variant")))
     print(seq_counts.variant.unique())
 
-    low_count_lineages = get_low_count_lineages(seq_counts, collapse_threshold)
+    # Track per-variant {day: count} buckets so roll-up checks (and remapping)
+    # stay fast and deterministic. When collapse_min_freq is set, a lineage is
+    # retained only if it clears BOTH the absolute count floor
+    # (collapse_threshold) and the proportional peak rolling-frequency cutoff
+    # (collapse_min_freq over collapse_freq_window days). When
+    # max_rollup_gap_days is set, a low-count/low-freq lineage whose circulation
+    # is temporally disjoint from its parent by more than max_rollup_gap_days
+    # (e.g., a chronic-infection saltation emerging >1 year after an extinct
+    # ancestor) is routed to 'other' instead of creating a multi-year temporal
+    # chimera under the ancestor name.
+    days = (pd.to_datetime(seq_counts["date"]) - pd.Timestamp("2020-01-01")).dt.days.to_numpy()
+    buckets = defaultdict(lambda: defaultdict(int))
+    for v, d, c in zip(seq_counts["variant"].to_numpy(), days, seq_counts["sequences"].to_numpy()):
+        buckets[v][int(d)] += int(c)
+
+    day_offset = int(days.min()) if len(days) else 0
+    daily_tot = None
+    if collapse_min_freq is not None and collapse_min_freq > 0 and len(days):
+        daily_tot = np.zeros(int(days.max()) - day_offset + 1, dtype=np.float64)
+        for d, c in zip(days, seq_counts["sequences"].to_numpy()):
+            daily_tot[int(d) - day_offset] += float(c)
+
+    # Map each original variant label to its current collapsed destination.
+    lineage_map = {v: v for v in buckets}
+
+    def _is_retained(dc):
+        if sum(dc.values()) < collapse_threshold:
+            return False
+        if daily_tot is not None:
+            peak = _peak_rolling_freq(
+                dc,
+                daily_tot,
+                day_offset,
+                window=collapse_freq_window,
+                min_window_total=min_freq_window_total,
+            )
+            if peak < collapse_min_freq:
+                return False
+        return True
+
+    def _low_count():
+        return {v for v, dc in buckets.items() if v != "other" and not _is_retained(dc)}
+
+    low_count_lineages = _low_count()
     print("Low count lineages:", low_count_lineages)
 
     # Find max depth of lineage tree
@@ -88,20 +185,47 @@ def collapse_lineages(seq_counts, collapse_threshold, aliasor: Aliasor):
     if low_count_lineages:
         max_lineage_depth = max(map(lambda x: lineage_depth(x, aliasor), low_count_lineages))
 
+    blocked_rollups = []
     # Collapse lineages from highest depth to lowest depth
     for depth in range(max_lineage_depth, 0, -1):
-        low_count_lineages_at_depth = set()
-        for lineage in low_count_lineages:
-            if lineage_depth(lineage, aliasor) == depth:
-                low_count_lineages_at_depth.add(lineage)
-                parent = aliasor.parent(lineage)
-                if parent == "":
-                    parent = "other"
-                seq_counts.loc[seq_counts["variant"] == lineage, "variant"] = parent
-        print("At depth", depth, "there are", len(low_count_lineages_at_depth), "low count lineages")
-        print(low_count_lineages_at_depth)
+        at_depth = [lin for lin in low_count_lineages if lineage_depth(lin, aliasor) == depth]
+        # Process chronologically by median date (tie-broken by name) for
+        # deterministic sibling handling when merging into an initially empty parent.
+        at_depth.sort(key=lambda lin: (_weighted_quantile(buckets[lin], 0.5), lin))
+        for lineage in at_depth:
+            dc_l = buckets.pop(lineage)
+            n_l = sum(dc_l.values())
+            parent = aliasor.parent(lineage)
+            if parent == "":
+                parent = "other"
+            elif max_rollup_gap_days is not None and parent in buckets:
+                dc_p = buckets[parent]
+                n_p = sum(dc_p.values())
+                if n_p >= min_gap_check_count and n_l >= min_gap_check_count:
+                    gap_fwd = _weighted_quantile(dc_l, 0.05) - _weighted_quantile(dc_p, 0.95)
+                    gap_bwd = _weighted_quantile(dc_p, 0.05) - _weighted_quantile(dc_l, 0.95)
+                    gap = max(gap_fwd, gap_bwd)
+                    if gap > max_rollup_gap_days:
+                        blocked_rollups.append((lineage, n_l, parent, n_p, gap))
+                        parent = "other"
+            for d, c in dc_l.items():
+                buckets[parent][d] += c
+            for orig, cur in lineage_map.items():
+                if cur == lineage:
+                    lineage_map[orig] = parent
+        print("At depth", depth, "there are", len(at_depth), "low count lineages")
+        print(set(at_depth))
 
-        low_count_lineages = get_low_count_lineages(seq_counts, collapse_threshold)
+        low_count_lineages = _low_count()
+
+    if blocked_rollups:
+        print(f"Temporal-gap guard (> {max_rollup_gap_days}d): routed {len(blocked_rollups)} "
+              f"temporally disjoint lineages to 'other':")
+        for lin, n_l, par, n_p, gap in sorted(blocked_rollups, key=lambda x: -x[1]):
+            print(f"  {lin} (n={n_l}) -/-> {par} (n={n_p}), gap={gap:+d}d")
+
+    seq_counts = seq_counts.copy()
+    seq_counts["variant"] = seq_counts["variant"].map(lineage_map)
 
     print("Ending variants:", len(seq_counts.groupby("variant")))
     print(seq_counts.variant.unique())
@@ -143,8 +267,11 @@ def main():
         Pango aliasing file, collapse Pango lineages into their parental lineages \
         based on supplied threshold and output a new sequence counts file")
     parser.add_argument("--seq-counts", type=str, required=True, help="input TSV of sequence counts")
-    parser.add_argument("--collapse-threshold", type=int, default=1, help="threshold count to collapse lineage into parental lineage")
+    parser.add_argument("--collapse-threshold", type=int, default=1, help="minimum total sequence count to retain a lineage rather than collapsing into its parent")
+    parser.add_argument("--collapse-min-freq", type=float, default=None, help="optional minimum peak rolling frequency (e.g. 0.01 for 1%%) required jointly with --collapse-threshold to retain a lineage")
+    parser.add_argument("--collapse-freq-window", type=int, default=28, help="rolling window width in days used to compute peak lineage frequency when --collapse-min-freq is set")
     parser.add_argument("--min-core-count", type=int, default=None, help="minimum exact-label ('core') count for a lineage to be retained as its own variant; lineages below this are folded into 'other' after roll-up (they are residual mixtures that only reach the threshold by aggregating distant descendants). If omitted, no core off-ramp is applied.")
+    parser.add_argument("--max-rollup-gap-days", type=int, default=None, help="maximum allowed temporal gap in days (between 5th/95th percentiles of circulation dates) to roll a low-count lineage into its parent; temporally disjoint saltations exceeding this gap are routed to 'other' instead. If omitted, no temporal gap guard is applied.")
     parser.add_argument("--aliasing", type=str, default=None, help="optional path to a local Pango alias_key.json; if omitted the file is downloaded from GitHub (needs internet)")
     parser.add_argument("--drop-other", action="store_true", help="drop the catch-all 'other' category after collapsing and core off-ramp")
     parser.add_argument("--output-seq-counts", type=str, required=True, help="output TSV of collapsed sequence counts")
@@ -159,9 +286,16 @@ def main():
     # Only instantiate Aliasor (which fetches alias_key.json from GitHub unless
     # --aliasing is given) when there are actually lineages below the threshold
     # to roll up — clade datasets use default threshold=1 and need no aliasing.
-    if args.collapse_threshold > 1:
+    if args.collapse_threshold > 1 or args.collapse_min_freq:
         aliasor: Aliasor = Aliasor(args.aliasing)
-        seq_counts = collapse_lineages(seq_counts, args.collapse_threshold, aliasor)
+        seq_counts = collapse_lineages(
+            seq_counts,
+            args.collapse_threshold,
+            aliasor,
+            collapse_min_freq=args.collapse_min_freq,
+            collapse_freq_window=args.collapse_freq_window,
+            max_rollup_gap_days=args.max_rollup_gap_days,
+        )
     if args.min_core_count:
         seq_counts = apply_core_offramp(seq_counts, core, args.min_core_count)
     if args.drop_other:

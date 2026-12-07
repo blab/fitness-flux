@@ -28,8 +28,8 @@ citation: "Bedford T. 2026. Fitness flux in SARS-CoV-2 and influenza H3N2. eLife
 The tempo of viral adaptation is usually read indirectly from the composition of mutations, through measures such as dN/dS.
 Here we measure it directly from the dynamics of variant frequencies, where we use multinomial logistic regression to estimate a fitness for each co-circulating variant.
 We aggregate these estimates to derive the rate of change of mean population fitness, referred to as fitness flux.
-Tracing SARS-CoV-2 from its emergence, we find that it initially adapted rapidly, doubling in fitness every 5 months from Jan 2021 to Jun 2022, but slowing to every 2.0 years from Jul 2022 to Dec 2025.
-Seasonal influenza H3N2 sustained a slower, steadier pace doubling in fitness every 8.9 years.
+Tracing SARS-CoV-2 from its emergence, we find that it initially adapted rapidly, doubling in fitness every 5 months from Jan 2021 to Jun 2022, but slowing to every 2.2 years from Jul 2022 to Sep 2026.
+Seasonal influenza H3N2 sustained a slower, steadier pace doubling in fitness every 8.8 years.
 In both, the rate of fitness gain closely tracks the variance in fitness, matching the 1:1 expectation of Fisher's fundamental theorem.
 Phylogenetic contrasts between parent and child lineages localize most fitness gain to spike, and within spike to the receptor-binding domain, where a simple count of spike S1 substitutions predicts lineage fitness about as well as deep-learning escape and protein-language-model scores.
 Measuring fitness directly thus offers a transparent, frequency-based alternative to mutational proxies for tracking and anticipating viral adaptation.
@@ -50,7 +50,7 @@ Because it expresses fitness as a difference in growth rate between variants, th
 These growth-rate differences correspond to differences in the time-varying effective reproduction number between co-circulating variants [@figgins2026frequency].
 Aggregating these per-variant fitnesses into the rate of change of mean population fitness yields the population's fitness flux [@mustonen2010fitness], a direct, frequency-based alternative to dN/dS for quantifying the tempo of adaptation.
 
-Here we use this frequency-based view of fitness to trace how SARS-CoV-2 has adapted from the early pandemic in 2020 through 2025, spanning the transition from initial host adaptation to sustained evolution for antigenic novelty.
+Here we use this frequency-based view of fitness to trace how SARS-CoV-2 has adapted from the early pandemic in 2020 through 2026, spanning the transition from initial host adaptation to sustained evolution for antigenic novelty.
 We place the rate of SARS-CoV-2 fitness change in context by comparing it against seasonal influenza A/H3N2 which exhibits canonically rapid and continuous adaptation [@bedford2014integrating].
 Finally, we relate the inferred changes in fitness to molecular predictors, most directly the accumulation of spike mutations, to identify the substitutions that drive fitness gain.
 
@@ -85,32 +85,32 @@ We assume $\tau$ of 5.0 days for pre-Omicron SARS-CoV-2, 3.2 days for post-Omicr
 Throughout, we refer to this per-generation growth rate $f_i(t)$ as the fitness of variant $i$, or equivalently $\mathrm{exp}(f_i(t))$ is its per-generation multiplicative fitness, the factor by which the variant's abundance grows each generation relative to the pivot.
 Because fitness is defined on a log scale, mean fitness, fitness variance, fitness flux and changes in fitness between lineages are all likewise computed on this log scale.
 
-We estimate frequencies and fitnesses of 54 SARS-CoV-2 clades jointly in a single MLR model spanning the entire 6-year period from Jan 2020 to Dec 2025 ([@fig:time-vs-frequency-sarscov2]).
+We estimate frequencies and fitnesses of 61 SARS-CoV-2 clades jointly in a single MLR model spanning nearly 7 years from Jan 2020 to Sep 2026 ([@fig:time-vs-frequency-sarscov2]).
 We collect daily clade sequence counts for viruses sampled from the USA, the one country with sufficient continuous sequencing coverage over this period.
 The close match between the empirical frequencies (dotted trajectories) and MLR frequencies (solid trajectories) indicates the model fits well.
 
 :::figure{#fig:time-vs-frequency-sarscov2 component=time-vs-frequency dataset=sarscov2_clades}
 **Relative frequencies of SARS-CoV-2 clades through time.**
-Points represent empirical 7-day rolling frequencies of 54 SARS-CoV-2 Nextstrain clades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2020–2025.
+Points represent empirical 7-day rolling frequencies of 61 SARS-CoV-2 Nextstrain clades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2020–2026.
 MLR frequency lines are drawn where there is sufficient sequence data to estimate empirical frequencies.
 A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
-For comparison purposes, we take a similar approach to estimating frequencies and fitnesses of seasonal influenza H3N2 across 2016–2025 ([@fig:time-vs-frequency-h3n2]), again using only data from the USA.
+For comparison purposes, we take a similar approach to estimating frequencies and fitnesses of seasonal influenza H3N2 across 2016–2026 ([@fig:time-vs-frequency-h3n2]), again using only data from the USA.
 The model fits are worse for H3N2 compared to SARS-CoV-2.
 This is especially apparent at junctions between influenza seasons where stochastic seeding of a new season may result in a discontinuity of clade frequency compared to MLR expectation.
 However, H3N2 fits remain sufficient to estimate the magnitude of fitness effects.
 
 :::figure{#fig:time-vs-frequency-h3n2 component=time-vs-frequency dataset=h3n2_clades}
 **Relative frequencies of H3N2 clades through time.**
-Points represent empirical 14-day rolling frequencies of 35 H3N2 Nextclade HA subclades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2016–2025.
+Points represent empirical 14-day rolling frequencies of 35 H3N2 Nextclade HA subclades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2016–2026.
 MLR frequency lines are drawn where there is sufficient sequence data to estimate empirical frequencies.
 A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 Because all clades are estimated simultaneously within a single model, their fitnesses lie directly on one connected scale without requiring sliding windows or cross-window scaffolding.
 Our primary clade-level analysis uses the time-varying fitness model, with the Gaussian process variance selected via cross-validation on held-out timepoints (see Methods).
-Allowing clade fitness to vary smoothly substantially improves frequency fits, reducing active-clade RMSE from 4.9% to 2.6% for SARS-CoV-2 and from 7.8% to 6.0% for H3N2.
+Allowing clade fitness to vary smoothly substantially improves frequency fits, reducing active-clade RMSE from 5.6% to 2.9% for SARS-CoV-2 and from 7.7% to 5.9% for H3N2.
 Figures provide a toggle to compare against constant-fitness MLR.
 
 ### Fitness flux
@@ -126,12 +126,12 @@ This is equal to $\bar{f}(t) - \bar{f}(t_0)$ under constant fitness.
 We anchor the founding clade at zero and label each variant $i$ with its own cumulative fitness flux as $\Phi_i(t) = \Phi(t) + (f_i(t) - \bar{f}(t))$, shifting it above or below the cumulative population flux by its fitness relative to the current population mean.
 By construction, the frequency-weighted average across clades equals $\Phi(t)$ at every timepoint, and under constant fitness each clade flattens to a fixed horizontal level.
 
-We find that SARS-CoV-2 initially accumulated fitness flux rapidly with mean fitness doubling every 5 months between Jan 2021 and Jun 2022, but then slowing to doubling every 2.0 years from July 2022 to Dec 2025 ([@fig:time-vs-fitness-sarscov2]).
+We find that SARS-CoV-2 initially accumulated fitness flux rapidly with mean fitness doubling every 5 months between Jan 2021 and Jun 2022, but then slowing to doubling every 2.2 years from Jul 2022 to Sep 2026 ([@fig:time-vs-fitness-sarscov2]).
 After initial spread of D614G [@korber2020tracking] in 2020, we observe a lull, followed by rapid growth in fitness in 2021 and 2022 with initial VOCs, Omicron and initial Omicron sub-lineages [@roemer2023sars], and then a slower, more steady pace since 2024.
 There is a mix of large jumps in fitness (familiar examples like Delta and BA.1, but also more recently with JN.1) and smaller, more gradual step change.
 Most clades remain roughly flat in fitness across their circulation, with the largest upward slopes occurring in long-lived paraphyletic clades (such as 20C, 21J and 24A) that accumulate undesignated sublineages.
 
-:::figure{#fig:time-vs-fitness-sarscov2 component=time-vs-fitness dataset=sarscov2_clades regressions=2021.0-2022.5,2022.5-2026.0:below}
+:::figure{#fig:time-vs-fitness-sarscov2 component=time-vs-fitness dataset=sarscov2_clades regressions=2021.0-2022.5,2022.5-2026.75:below}
 **Cumulative SARS-CoV-2 fitness flux.**
 Empirical frequencies of SARS-CoV-2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
 Gray lines are least-squares fits to the mean fitness over each labeled period, annotated with the implied doubling time.
@@ -141,10 +141,10 @@ A toggle switches between time-varying and constant clade-fitness MLR.
 
 Seasonal influenza H3N2 shows a fundamentally similar pattern of emergence of new clades and their replacement of existing diversity.
 However, H3N2 dynamics play out on a slower timescale ([@fig:time-vs-fitness-h3n2]).
-Rather than SARS-CoV-2's months-scale doubling, H3N2 adapts much more slowly, doubling roughly every 8.9 years over the course of 2016 to 2025.
+Rather than SARS-CoV-2's months-scale doubling, H3N2 adapts much more slowly, doubling roughly every 8.8 years over the course of 2016 to 2026.
 Greater coexistence of multiple co-circulating clades is also apparent relative to SARS-CoV-2.
 
-:::figure{#fig:time-vs-fitness-h3n2 component=time-vs-fitness dataset=h3n2_clades regressions=2016.0-2026.0}
+:::figure{#fig:time-vs-fitness-h3n2 component=time-vs-fitness dataset=h3n2_clades regressions=2016.0-2026.75}
 **Cumulative H3N2 fitness flux.**
 Empirical frequencies of H3N2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
 Gray lines are least-squares fits to the mean fitness over each labeled period, annotated with the implied doubling time.
@@ -173,7 +173,7 @@ where "the rate of increase in fitness of any organism at any time is equal to i
 
 We can investigate this relationship directly in SARS-CoV-2 ([@fig:sarscov2-variance-flux]), where we find that timepoints with larger variance in fitness $\mathrm{Var}[f(t)] = \sum_i x_i(t) \, (f_i(t) - \bar{f}(t))^2$ correlate well with timepoints with larger fitness flux $\phi(t) = \Delta \Phi(t) / \Delta t$.
 In fact we find that the relationship closely follows the 1:1 expectation from Fisher's theorem (slope = 1.10, Pearson $r$ = 0.96).
-Looking in detail at rate of fitness flux through time, we find a yearly average fitness flux of $20.5 \times 10^{-3}$ per-gen in 2021 followed by a reduction to $2.0-2.5 \times 10^{-3}$ per-gen in 2024 and 2025.
+Looking in detail at rate of fitness flux through time, we find a yearly average fitness flux of $20.5 \times 10^{-3}$ per-gen in 2021 followed by a reduction to $1.3-2.5 \times 10^{-3}$ per-gen across 2024–2026.
 This shows that the rate of adaptation of SARS-CoV-2 has been slowing as low hanging fruit of host adaptation is exhausted, leaving only red-queen antigenic evolution to drive adaptation.
 
 :::figure{#fig:sarscov2-variance-flux component=variance-vs-flux dataset=sarscov2_clades scalemax=40}
@@ -182,7 +182,7 @@ Fitness variance is compared to fitness flux, where each dot represents a daily 
 A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
-Compared to SARS-CoV-2, influenza H3N2 shows generally lower rates of fitness flux, averaging $0.7 \times 10^{-3}$ per-gen from 2016 to 2025 ([@fig:h3n2-variance-flux]), again tracking fitness variance closely (slope = 0.91, Pearson $r$ = 0.81).
+Compared to SARS-CoV-2, influenza H3N2 shows generally lower rates of fitness flux, averaging $0.6 \times 10^{-3}$ per-gen from 2016 to 2026 ([@fig:h3n2-variance-flux]), again tracking fitness variance closely (slope = 0.95, Pearson $r$ = 0.81).
 This is roughly 3 times lower than recent years of SARS-CoV-2 fitness flux.
 Łuksza and Lässig previously estimated H3N2 fitness flux from a strain-level fitness model where strain fitness was based on predictors like epitope mutations and reported a mean rate of $1.5$ per-year [@luksza2014predictive].
 Because they express fitness per year rather than per generation, we convert units by dividing by $G^2$, where $G = 365.25/\tau \approx 114$ is the number of generations per year (for $\tau = 3.2$ days).
@@ -218,7 +218,7 @@ Splitting branches into early and late periods shows that the fitness value of a
 
 :::figure{#fig:delta-genome component=lineage-deltas dataset=sarscov2_lineages predictors=s1,rbd,orf1ab,accessory}
 **Lineage-specific amino acid change versus lineage-specific fitness change across regions of the SARS-CoV-2 genome.**
-Each point is one parent-to-child Pango lineage branch showing the change in the number of substitutions in a genome region (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025), with a least-squares fit per panel.
+Each point is one parent-to-child Pango lineage branch showing the change in the number of substitutions in a genome region (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2026), with a least-squares fit per panel.
 The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
@@ -226,15 +226,15 @@ The marginal relationships in [@fig:delta-genome] cannot on their own establish 
 A more evolved lineage accumulates more substitutions across the whole genome, so a region can correlate with fitness merely by co-varying with a genuinely causal region.
 The moderate marginal association of ORF1ab substitutions is a case in point.
 To isolate each region's independent contribution we fit a multiple linear regression of the change in substitution count across four non-overlapping genome regions to per-branch change in fitness ([@fig:delta-multiple]).
-Once spike is controlled for, most of the positive signal sits in the RBD ($\beta$ = 0.094 per substitution, $p < 10^{-20}$), with a smaller contribution from the remainder of S1 ($\beta$ = 0.033, $p = 9.7 \times 10^{-19}$) and a modest positive effect in accessory genes ($\beta$ = 0.019, $p = 1.7 \times 10^{-9}$), while the ORF1ab coefficient collapses to near zero ($\beta$ = $-0.004$, $p$ = 0.04).
+Once spike is controlled for, the largest positive signal sits in the RBD ($\beta$ = 0.070 per substitution, $p < 10^{-20}$), alongside a substantial contribution from the remainder of S1 ($\beta$ = 0.047, $p < 10^{-20}$) and a modest positive effect in accessory genes ($\beta$ = 0.016, $p = 2.6 \times 10^{-4}$), while the ORF1ab coefficient collapses to near zero ($\beta$ = $-0.003$, $p$ = 0.26).
 The apparent positive marginal association of ORF1ab is therefore a confound of its co-occurrence with spike change rather than evidence that ORF1ab substitutions themselves raise fitness.
-The four-region model explains most of the variance in per-branch fitness change ($R^2$ = 0.87), with predicted and observed changes falling along the 1:1 line ([@fig:delta-multiple]A, B).
-Fitting the same four-region model locally through time with a Gaussian kernel over daughter lineage emergence date and in non-overlapping annual bins shows that the per-substitution effect of RBD mutations stays high through mid-2022 ($\beta \approx 0.09\text{–}0.12$) before declining through 2023–2025 ($\beta \approx 0.09 \to 0.04$), while non-RBD S1 stays near $0.02\text{–}0.06$ and ORF1ab and accessory contributions remain small throughout ([@fig:delta-multiple]C).
+The four-region model explains most of the variance in per-branch fitness change ($R^2$ = 0.85), with predicted and observed changes falling along the 1:1 line ([@fig:delta-multiple]A, B).
+Fitting the same four-region model locally through time with a Gaussian kernel over daughter lineage emergence date and in non-overlapping annual bins shows that the per-substitution effect of RBD mutations stays high through mid-2022 ($\beta \approx 0.08\text{–}0.09$) before declining through 2023–2026 ($\beta \approx 0.06 \to 0.01$), while non-RBD S1 stays near $0.02\text{–}0.06$ and ORF1ab and accessory contributions remain small throughout ([@fig:delta-multiple]C).
 
 :::figure{#fig:delta-multiple component=lineage-deltas-model dataset=sarscov2_lineages}
 **Multiple regression of fitness change on non-overlapping genome regions.**
-An ordinary-least-squares fit of the change in fitness on the change in substitution count in four non-overlapping regions of the SARS-CoV-2 genome (spike RBD, spike S1 outside the RBD, ORF1ab, accessory) across all 443 unique parent-to-child Pango lineage branches.
-(A) Model-predicted change in fitness (x) against observed change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025) with dashed 1:1 calibration line.
+An ordinary-least-squares fit of the change in fitness on the change in substitution count in four non-overlapping regions of the SARS-CoV-2 genome (spike RBD, spike S1 outside the RBD, ORF1ab, accessory) across all 390 unique parent-to-child Pango lineage branches.
+(A) Model-predicted change in fitness (x) against observed change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2026) with dashed 1:1 calibration line.
 (B) Partial regression estimate for each genome region.
 (C) Multiple-regression partial slopes through time.
 Curves show locally weighted multiple-regression partial slopes with a Gaussian kernel ($\sigma = 0.35$ yr) over daughter lineage emergence date.
@@ -255,7 +255,7 @@ Both perform similarly to a plain count of spike S1 substitutions in disambiguat
 
 :::figure{#fig:delta-predictors component=lineage-deltas dataset=sarscov2_lineages predictors=s1,evescape,esm_650M_pretrained,esm_650M_fine_tuned}
 **Lineage-specific predictors versus lineage-specific fitness change.**
-Each point is one parent-to-child Pango lineage branch: change in predictor value (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2025), with a least-squares fit per panel.
+Each point is one parent-to-child Pango lineage branch: change in predictor value (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2026), with a least-squares fit per panel.
 The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
@@ -284,12 +284,12 @@ For influenza H3N2, we use data from GISAID [@shu2017gisaid].
 In each case, the raw sequences are processed with Nextclade [@aksamentov2021nextclade] to assign Nextstrain clade and Pango lineage [@rambaut2020dynamic] to SARS-CoV-2 sequences and to assign subclade [@neher2026nomenclature] to influenza H3N2 sequences.
 We filter out sequences with Nextclade overall QC status of "bad".
 We additionally filter to sequences collected from the USA.
-For SARS-CoV-2, we also filter per-clade collection-date outliers (such as misdated metadata and late reference-strain contamination) falling more than 60 days outside each clade's active circulation span (centered 14-day rolling count $\ge 10$ and frequency $\ge \min(1\%, 0.2 \times \text{peak})$; 7,842 sequences, 0.22%).
-This leaves 3,570,838 total sequences across 54 clades for SARS-CoV-2 sampled between 2020 and 2025 and 45,021 total sequences across 35 clades for H3N2 sampled between 2016 and 2025.
+For SARS-CoV-2, we also filter per-clade collection-date outliers (such as misdated metadata and late reference-strain contamination) falling more than 60 days outside each clade's active circulation span (centered 14-day rolling count $\ge 10$ and frequency $\ge \min(1\%, 0.2 \times \text{peak})$; 7,758 sequences, 0.22%).
+This leaves 3,582,136 total sequences across 61 clades for SARS-CoV-2 sampled between Jan 2020 and Sep 2026 and 50,734 total sequences across 35 clades for H3N2 sampled between Jan 2016 and Sep 2026.
 
 ### Multinomial logistic regression
 
-We conducted multinomial logistic regression (MLR) using the evofr package ([github.com/blab/evofr](https://github.com/blab/evofr)), fitting all clades simultaneously in a single window for 54 clades across 2020–2025 for SARS-CoV-2 and for 35 clades across 2016–2025 for H3N2.
+We conducted multinomial logistic regression (MLR) using the evofr package ([github.com/blab/evofr](https://github.com/blab/evofr)), fitting all clades simultaneously in a single window for 61 clades across Jan 2020–Sep 2026 for SARS-CoV-2 and for 35 clades across Jan 2016–Sep 2026 for H3N2.
 For both SARS-CoV-2 and H3N2, we include named clades with at least 50 sequences over the study period and drop rare, recombinant and unassigned sequences.
 
 For the primary clade analysis, we use the anchored time-varying MLR model `TimeVaryingMLR` in evofr v0.3.0.
@@ -310,10 +310,11 @@ The shape of the generation-interval distribution enters at second order, inform
 Because the frequency data identify only this relative rate, the second order correction cannot be estimated from frequency dynamics alone.
 The per-generation multiplicative fitness $\mathrm{exp}(f_i) = 1 + s_i$ therefore equals the reproduction-number ratio $R_i / R_{\mathrm{pivot}}$ under a fixed (point) generation interval and is an upper bound under a realistically dispersed interval [@wallinga2006generation], for which the fuller frequency-to-reproduction-number conversion is given in Figgins and Bedford [@figgins2026frequency].
 
-We conduct a parallel single-window constant-fitness MLR analysis of SARS-CoV-2 Pango lineages across 2020–2025.
-Because lineages are hierarchically nested, rather than collapsing rare lineages into a shared "other" we roll each lineage with fewer than 500 sequences up into its parent lineage, repeating until every retained lineage clears this count.
-A lineage is additionally retained only if at least 200 sequences are assigned to that lineage itself rather than to a descendant sub-lineage, where remaining unassigned or residual sequences are dropped, and the same active-circulation collection-date filter is applied post-collapse (removing 9447 sequences).
-This leaves 452 lineages across 3,553,067 sequences for SARS-CoV-2, fit with a diagonal mass matrix in NUTS.
+We conduct a parallel single-window constant-fitness MLR analysis of SARS-CoV-2 Pango lineages across Jan 2020–Sep 2026.
+Because sequencing volume declines sharply over time while lineages are hierarchically nested, rather than collapsing rare lineages into a shared "other" we roll each lineage up into its parent unless it reaches at least 1% peak 28-day rolling frequency and has at least 100 sequences, repeating until every retained lineage clears both criteria.
+To keep chronic-infection saltations from rolling into extinct ancestors, roll-up is blocked across temporal gaps exceeding 365 days.
+Remaining unassigned or blocked sequences are dropped, and the same active-circulation collection-date filter is applied post-collapse.
+This leaves 406 lineages across 3,582,234 sequences for SARS-CoV-2, fit with a diagonal mass matrix in NUTS.
 Rationale for specific collapse cutoffs is available at [github.com/blab/fitness-flux/tree/main/inclusion-thresholds](https://github.com/blab/fitness-flux/tree/main/inclusion-thresholds).
 
 ### Lineage mutation counts and branch contrasts
@@ -324,7 +325,8 @@ For each lineage we count substitutions relative to the Wuhan-Hu-1 reference.
 We tally these by region: the spike S1 subunit, the receptor-binding domain (RBD, 319–541) within S1, ORF1ab, and the accessory and structural genes (ORF3a, E, M, ORF6, ORF7a, ORF7b, ORF8, N).
 
 We then form parent-to-child branches between hierarchically nested Pango lineages.
-Each retained lineage's parent is its closest retained ancestor, producing 443 unique parent-to-child branches with mutation counts and single-window MLR fitness estimates on both endpoints.
+Each retained lineage's parent is its closest retained ancestor, excluding multi-year contrasts exceeding 2 years between parent and daughter emergence.
+This produces 390 unique parent-to-child branches with mutation counts and single-window MLR fitness estimates on both endpoints.
 For each branch we record the change in substitution count in each genome region, the change in fitness (taken directly as the difference in single-window MLR fitness), and the daughter lineage's emergence date (5th percentile of its post-QC collection dates).
 These unique per-branch deltas in mutation count and fitness are the unit of the mutational-fitness analyses.
 To track genomic fitness effects through time, we fit the four-region multiple regression both locally at monthly grid points using Gaussian kernel weights ($\sigma = 0.35$ yr) over daughter emergence date with heteroskedasticity-robust (HC1) sandwich standard errors and separately within non-overlapping Jul–Jun annual bins aligned to the July 2022 split (with 95% Student-$t$ confidence intervals).
