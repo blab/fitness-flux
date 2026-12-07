@@ -279,7 +279,7 @@ Most measures of viral adaptation are indirect, diagnosing the presence of selec
 Here we instead read adaptation directly off the dynamics of variant frequencies, aggregating per-variant growth rates into the population's fitness flux.
 This turns the tempo of adaptation into a single quantity that can be followed through time, placed on a common per-generation scale across pathogens and connected to first principles.
 On this scale SARS-CoV-2 adapts rapidly, doubling in fitness roughly every 5 months during initial variant emergence in 2021 and early 2022, but decelerating towards a baseline flux in 2024, while seasonal H3N2 sustains a slower, steadier flux.
-Importantly, these numbers carry an absolute scale and connect back to epidemiological impact [@figgins2026frequency].
+Importantly, these numbers are invariant to the choice of reference, carry interpretable per-generation units and connect back to epidemiological impact [@figgins2026frequency].
 
 The generality of the approach rests on a single requirement: a way to bin genetic diversity into discrete, comparable variants.
 For SARS-CoV-2 and influenza this comes off the shelf, with Nextstrain clades supporting the frequency and flux analysis and finer, hierarchically nested Pango lineages supporting the phylogenetic-contrast analysis of mutational effects.
