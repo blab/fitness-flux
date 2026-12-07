@@ -263,6 +263,9 @@ Each point is one parent-to-child Pango lineage branch: change in predictor valu
 The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
+To test whether these deep-learning scores add predictive signal beyond substitution counts, we also fit nested multiple regressions on the matched set of 221 branches with both EvEscape and ESM-2 scores.
+Adding EvEscape, pretrained ESM-2 semanticity or fine-tuned ESM-2 semanticity to the four-region substitution-count model (or to RBD and non-RBD S1 counts alone) yields minimal gain in explained variance ($\Delta R^2 \le 0.004$ over four-region $R^2 = 0.89$, $p \ge 0.23$), whereas adding spike S1 count to any single deep-learning score substantially improves fit ($\Delta R^2 = 0.18\text{–}0.67$, $p < 10^{-5}$).
+
 ## Conclusions
 
 Most measures of viral adaptation are indirect, diagnosing the presence of selection based on mutation patterns.

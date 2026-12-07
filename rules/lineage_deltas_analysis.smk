@@ -109,20 +109,26 @@ rule lineage_deltas_esm:
 
 rule lineage_deltas_linear_models:
     input:
-        branch_deltas = "lineage-deltas-analysis/results/branch_deltas.tsv"
+        branch_deltas = "lineage-deltas-analysis/results/branch_deltas.tsv",
+        predictor_deltas = "lineage-deltas-analysis/results/predictor_deltas.tsv",
+        esm_deltas = "lineage-deltas-analysis/results/esm_deltas.tsv"
     output:
         coefficients = "lineage-deltas-analysis/results/linear_model_coefficients.tsv",
         predictions = "lineage-deltas-analysis/results/linear_model_predictions.tsv",
-        slope = "lineage-deltas-analysis/results/slope_through_time.tsv"
+        slope = "lineage-deltas-analysis/results/slope_through_time.tsv",
+        combined = "lineage-deltas-analysis/results/combined_predictor_models.tsv"
     log:
         "logs/lineage_deltas/linear_models.txt"
     shell:
         """
         python -u lineage-deltas-analysis/scripts/linear_models.py \
             --branch-deltas {input.branch_deltas} \
+            --predictor-deltas {input.predictor_deltas} \
+            --esm-deltas {input.esm_deltas} \
             --coefficients-output {output.coefficients} \
             --predictions-output {output.predictions} \
-            --slope-output {output.slope} 2>&1 | tee {log}
+            --slope-output {output.slope} \
+            --combined-output {output.combined} 2>&1 | tee {log}
         """
 
 
@@ -184,6 +190,7 @@ rule all_lineage_deltas:
         "lineage-deltas-analysis/results/linear_model_coefficients.tsv",
         "lineage-deltas-analysis/results/linear_model_predictions.tsv",
         "lineage-deltas-analysis/results/slope_through_time.tsv",
+        "lineage-deltas-analysis/results/combined_predictor_models.tsv",
         "lineage-deltas-analysis/results/predictor_correlations.tsv",
         "viz/lineage-deltas/data/sarscov2_lineages.json",
         "viz/lineage-delta-trends/data/sarscov2_lineages.json",
