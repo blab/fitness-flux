@@ -130,7 +130,7 @@ Crucially, cumulative fitness flux $\Phi(t)$ does not measure an absolute increa
 On a shifting immune landscape, absolute viral fitness stays near $R_e \approx 1$ on average because accumulating population immunity continually erodes the transmission potential of existing strains.
 Integrating $\phi(t)$ isolates only the evolutionary component of fitness change, summing the local competitive advantages through which successive variants outcompete their contemporaries to maintain circulation against that moving immune baseline.
 The virus population continually climbs a fitness seascape that sinks beneath it.
-Fitness flux measures the rate of climb, even when no net altitude is gained.
+Fitness flux measures the rate of climb, even when no net altitude is gained, and cumulative fitness flux measures distance climbed, not absolute elevation.
 
 We find that SARS-CoV-2 initially accumulated fitness flux rapidly, doubling every 5 months between Jan 2021 and Jun 2022, before slowing to doubling every 2.2 years from Jul 2022 to Sep 2026 ([@fig:time-vs-fitness-sarscov2]).
 After initial spread of D614G [@korber2020tracking] in 2020, we observe a lull, followed by rapid growth in fitness in 2021 and 2022 with initial VOCs, Omicron and initial Omicron sub-lineages [@roemer2023sars], and then a slower, more steady pace since 2024.
