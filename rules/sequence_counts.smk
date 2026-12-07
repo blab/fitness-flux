@@ -156,14 +156,20 @@ rule collapse_sequence_counts:
         "logs/{dataset}/collapse_sequence_counts.txt"
     params:
         collapse_threshold = lambda wildcards: _get_prepare_data_option(wildcards, 'collapse_threshold'),
+        collapse_min_freq = lambda wildcards: _get_prepare_data_option(wildcards, 'collapse_min_freq'),
+        collapse_freq_window = lambda wildcards: _get_prepare_data_option(wildcards, 'collapse_freq_window'),
         min_core_count = lambda wildcards: _get_prepare_data_option(wildcards, 'min_core_count'),
+        max_rollup_gap_days = lambda wildcards: _get_prepare_data_option(wildcards, 'max_rollup_gap_days'),
         drop_other = lambda wildcards: _get_prepare_data_flag(wildcards, 'drop_other')
     shell:
         """
         python ./scripts/collapse-lineage-counts.py \
             --seq-counts {input.sequence_counts} \
             {params.collapse_threshold} \
+            {params.collapse_min_freq} \
+            {params.collapse_freq_window} \
             {params.min_core_count} \
+            {params.max_rollup_gap_days} \
             {params.drop_other} \
             --output-seq-counts {output.sequence_counts} 2>&1 | tee {log}
         """

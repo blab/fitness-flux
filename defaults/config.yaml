@@ -96,8 +96,10 @@ sarscov2_lineages:
     --filter-query "QC_overall_status != 'bad' & country == 'USA'"
   min_date: "2020-01-01"
   max_date: "2025-12-31"
-  collapse_threshold: 500
-  min_core_count: 200
+  collapse_threshold: 100
+  collapse_min_freq: 0.01
+  collapse_freq_window: 28
+  max_rollup_gap_days: 365
   outlier_window_days: 14
   outlier_min_window_count: 10
   outlier_min_freq: 0.01
