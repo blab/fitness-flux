@@ -12,7 +12,7 @@ date: 2026-12-07
 citation: false
 ---
 
-I thank the Reviewing Editor and all three reviewers for their thoughtful, constructive feedback on the first Reviewed Preprint (`eLife 15: RP112601`). I have revised the analysis and manuscript (`v2.0.0`, available with interactive figures at [blab.github.io/fitness-flux/](https://blab.github.io/fitness-flux/) and full revision diff at [github.com/blab/fitness-flux/compare/v1.0.0...v2.0.0](https://github.com/blab/fitness-flux/compare/v1.0.0...v2.0.0)).
+I thank the Reviewing Editor and all three reviewers for their thoughtful, constructive feedback on the first Reviewed Preprint (`eLife 15: RP112601`). I have revised the analysis and manuscript (`v2.1.0`, available with interactive figures at [blab.github.io/fitness-flux/](https://blab.github.io/fitness-flux/) and full revision diff at [github.com/blab/fitness-flux/compare/v1.0.0...v2.1.0](https://github.com/blab/fitness-flux/compare/v1.0.0...v2.1.0)).
 
 ### Summary of major revisions
 
