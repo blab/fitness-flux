@@ -93,7 +93,6 @@ The close match between the empirical frequencies (dotted trajectories) and MLR 
 **Relative frequencies of SARS-CoV-2 clades through time.**
 Points represent empirical 7-day rolling frequencies of 61 SARS-CoV-2 Nextstrain clades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2020–2026.
 MLR frequency lines are drawn where there is sufficient sequence data to estimate empirical frequencies.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 For comparison purposes, we take a similar approach to estimating frequencies and fitnesses of seasonal influenza H3N2 across 2016–2026 ([@fig:time-vs-frequency-h3n2]), again using only data from the USA.
@@ -105,13 +104,12 @@ However, H3N2 fits remain sufficient to estimate the magnitude of fitness effect
 **Relative frequencies of H3N2 clades through time.**
 Points represent empirical 14-day rolling frequencies of 35 H3N2 Nextclade HA subclades in the USA, while solid lines represent modeled frequencies from a single joint multinomial logistic regression (MLR) fit across 2016–2026.
 MLR frequency lines are drawn where there is sufficient sequence data to estimate empirical frequencies.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 Because all clades are estimated simultaneously within a single model, their fitnesses lie directly on one connected scale without requiring sliding windows or cross-window scaffolding.
 Our primary clade-level analysis uses the time-varying fitness model, with the Gaussian process variance selected via cross-validation on held-out timepoints (see Methods).
 Allowing clade fitness to vary smoothly substantially improves frequency fits, reducing active-clade RMSE from 5.6% to 2.9% for SARS-CoV-2 and from 7.7% to 5.9% for H3N2.
-Interactive figures provide a toggle to compare against constant-fitness MLR, and summary metrics for both models are compared in [@tbl:varying-vs-constant].
+Summary metrics comparing time-varying and constant-fitness MLR are reported in [@tbl:varying-vs-constant].
 
 ### Fitness flux
 
@@ -142,7 +140,6 @@ Most clades remain roughly flat in fitness across their circulation, with the la
 Empirical frequencies of SARS-CoV-2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
 Gray lines are least-squares fits to the cumulative fitness flux over each labeled period, annotated with the implied doubling time.
 All data is taken from the USA.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 Seasonal influenza H3N2 shows a fundamentally similar pattern of emergence of new clades and their replacement of existing diversity.
@@ -155,7 +152,6 @@ Greater coexistence of multiple co-circulating clades is also apparent relative 
 Empirical frequencies of H3N2 clades are represented by vertical thickness and placement on the y-axis represents cumulative fitness flux estimated from multinomial logistic regression (MLR).
 Gray lines are least-squares fits to the cumulative fitness flux over each labeled period, annotated with the implied doubling time.
 All data is taken from the USA.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 SARS-CoV-2 clade frequencies and fitnesses can be viewed as a phase portrait, plotting each clade's empirical frequency against its fitness relative to the daily population average ([@fig:frequency-vs-fitness-sarscov2]).
@@ -166,7 +162,6 @@ Clades that start out with a greater advantage over the population average tend 
 **Frequency vs fitness phase portrait for SARS-CoV-2 clades.**
 Each line traces a SARS-CoV-2 clade's trajectory over time through empirical frequency (x-axis, logit scale) and fitness relative to the daily population average (y-axis), estimated from multinomial logistic regression (MLR).
 All data is taken from the USA.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 ### Fisher's fundamental theorem
@@ -188,7 +183,6 @@ This shows that the rate of adaptation of SARS-CoV-2 has been slowing as low-han
 :::figure{#fig:sarscov2-variance-flux component=variance-vs-flux dataset=sarscov2_clades scalemax=40}
 **Fitness variance and fitness flux in SARS-CoV-2.**
 Fitness variance is compared to fitness flux, where each dot represents a daily timepoint.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 Compared to SARS-CoV-2, influenza H3N2 shows generally lower rates of fitness flux, averaging $0.6 \times 10^{-3}$ per-gen from 2016 to 2026 ([@fig:h3n2-variance-flux]), again tracking fitness variance closely (slope = 0.95, Pearson $r$ = 0.81).
@@ -200,7 +194,6 @@ This places their estimate at $\approx 0.1 \times 10^{-3}$ per-gen.
 :::figure{#fig:h3n2-variance-flux component=variance-vs-flux dataset=h3n2_clades}
 **Fitness variance and fitness flux in H3N2.**
 Fitness variance is compared to fitness flux, where each dot represents a daily timepoint.
-A toggle switches between time-varying and constant clade-fitness MLR.
 :::
 
 For both SARS-CoV-2 and influenza H3N2, the connection between fitness flux and fitness variance is clear.
@@ -229,7 +222,6 @@ Splitting branches into early and late periods shows that the fitness value of a
 :::figure{#fig:delta-genome component=lineage-deltas dataset=sarscov2_lineages predictors=s1,rbd,orf1ab,accessory}
 **Lineage-specific amino acid change versus lineage-specific fitness change across regions of the SARS-CoV-2 genome.**
 Each point is one parent-to-child Pango lineage branch showing the change in the number of substitutions in a genome region (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2026), with a least-squares fit per panel.
-The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
 The marginal relationships in [@fig:delta-genome] cannot on their own establish which substitutions drive fitness.
@@ -250,7 +242,6 @@ An ordinary-least-squares fit of the change in fitness on the change in substitu
 Curves show locally weighted multiple-regression partial slopes with a Gaussian kernel ($\sigma = 0.35$ yr) over daughter lineage emergence date.
 Curves are shaded with $\pm 1$ SE bands.
 Overlaid are non-overlapping Jul–Jun annual partial slope estimates (points with 95% confidence intervals).
-The All / Early / Late toggle refits (A) and (B) over all branches or the early (Jan 2020–Jun 2022) and late (Jul 2022 onward) subsets.
 :::
 
 ### Predicting fitness effects
@@ -267,7 +258,6 @@ Although estimating the benchmark fitness deltas via MLR requires extensive surv
 :::figure{#fig:delta-predictors component=lineage-deltas dataset=sarscov2_lineages predictors=s1,evescape,esm_650M_pretrained,esm_650M_fine_tuned}
 **Lineage-specific predictors versus lineage-specific fitness change.**
 Each point is one parent-to-child Pango lineage branch: change in predictor value (x) against the change in fitness (y), colored by daughter lineage emergence date from blue (2020) to red (2026), with a least-squares fit per panel.
-The All / Early / Late toggle restricts to early (Jan 2020–Jun 2022) or late (Jul 2022 onward) branches.
 :::
 
 To test whether these deep-learning scores add predictive signal beyond substitution counts, we also fit nested multiple regressions on the matched set of 221 branches with both EvEscape and ESM-2 scores.
