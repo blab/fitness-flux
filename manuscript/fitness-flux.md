@@ -12,7 +12,7 @@ date: 2026-07-10
 updated: 2026-12-07
 version:
   name: v2.1.0
-  url: https://github.com/blab/fitness-flux/releases/tag/v2.1.0
+  url: https://github.com/blab/fitness-flux/releases
 links:
   - name: github.com
     url: https://github.com/blab/fitness-flux
