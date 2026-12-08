@@ -111,7 +111,7 @@ A toggle switches between time-varying and constant clade-fitness MLR.
 Because all clades are estimated simultaneously within a single model, their fitnesses lie directly on one connected scale without requiring sliding windows or cross-window scaffolding.
 Our primary clade-level analysis uses the time-varying fitness model, with the Gaussian process variance selected via cross-validation on held-out timepoints (see Methods).
 Allowing clade fitness to vary smoothly substantially improves frequency fits, reducing active-clade RMSE from 5.6% to 2.9% for SARS-CoV-2 and from 7.7% to 5.9% for H3N2.
-Figures provide a toggle to compare against constant-fitness MLR.
+Interactive figures provide a toggle to compare against constant-fitness MLR, and summary metrics for both models are compared in [@tbl:varying-vs-constant].
 
 ### Fitness flux
 
@@ -311,7 +311,22 @@ Each clade's daily growth rate is modeled as $f_i^{\mathrm{day}}(t) = \mu_i^{\ma
 The temporal deviation $\delta_i(t)$ is placed on a piecewise-linear basis with knots every 90 days across that clade's observed circulation window and given a Matérn-3/2 Gaussian process prior with a 180-day length scale and marginal standard deviation $\sigma_\delta = 0.003$ per day.
 Each basis is orthogonalized against $\mu_i^{\mathrm{day}}$ under sequence count weights and tapered back to zero over 60 days outside the clade's observed span so extinct clades do not drift.
 We chose $\sigma_\delta = 0.003$ per day by cross-validation across 14-, 60- and 120-day held-out blocks, where it improves held-out likelihood across all three timescales in both viruses.
-We fit the model with NUTS in NumPyro, alongside parallel constant-fitness fits with $\delta_i(t) = 0$.
+We fit the model with NUTS in NumPyro, alongside parallel constant-fitness fits with $\delta_i(t) = 0$ ([@tbl:varying-vs-constant]).
+
+:::table{#tbl:varying-vs-constant .small}
+**Comparison of constant- and time-varying clade-fitness MLR models.**
+Summary metrics across the full study span for SARS-CoV-2 and seasonal influenza H3N2.
+Active-clade frequency RMSE is evaluated over all clade-date observations with empirical frequency >1%. Doubling times are fit over Jan 2021–Jun 2022 and Jul 2022–Sep 2026 for SARS-CoV-2 and Jan 2016–Sep 2026 for H3N2.
+
+| Metric | SARS-CoV-2 constant | SARS-CoV-2 varying | H3N2 constant | H3N2 varying |
+|:---------------------------------|-----:|-----:|-----:|-----:|
+| Active-clade RMSE                | 5.6% | 2.9% | 7.7% | 5.9% |
+| Cumulative flux $\Delta\Phi$     | 3.63 | 3.98 | 0.63 | 0.80 |
+| Mean flux ($\times 10^{-3}$/gen) | 5.86 | 6.42 | 0.47 | 0.64 |
+| Doubling time (early/late)       | 5.1 mo / 2.7 yr | 5.1 mo / 2.2 yr | 10.8 yr | 8.8 yr |
+| Variance vs flux slope           | 1.01 | 1.10 | 0.96 | 0.95 |
+| Variance vs flux $r$             | 0.94 | 0.96 | 0.75 | 0.81 |
+:::
 
 We use generation time $\tau$ of 5.0 days for pre-Omicron SARS-CoV-2 following [@ferretti2020quantifying; @ganyani2020estimating; @hart2022generation], 3.2 days for post-Omicron SARS-CoV-2 following [@park2023inferring; @chan2026estimating] and 3.2 days for seasonal influenza H3N2 following [@cowling2009estimation; @vink2014serial; @chan2025estimating].
 In the constant-fitness SARS-CoV-2 fits, per-day growth rates are converted piecewise around the 50%-Omicron crossover rate so that pre-Omicron differences scale by 5.0 days and Omicron differences scale by 3.2 days, independent of the pivot clade.
@@ -375,3 +390,7 @@ genetic sequence and metadata and sharing via the GISAID Initiative, on which th
 based.
 TB was funded as a Howard Hughes Medical Institute Investigator.
 This research was supported in part by grant NSF PHY-2309135, the Gordon and Betty Moore Foundation grant no. 2919.02, and the Chan Zuckerberg Initiative DAF grant to the Kavli Institute for Theoretical Physics (KITP).
+
+## Competing interests
+
+TB is founder and director of Maracot Inc. and holds equity in the company. Maracot Inc. did not fund and had no role in this work.
