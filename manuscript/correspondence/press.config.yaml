@@ -1,0 +1,3 @@
+entry: elife-response.md
+theme: ../theme-blab
+out_dir: dist
